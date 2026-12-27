@@ -22,11 +22,16 @@
   };
   /* Measures that move together are explained as one driver. */
   const DRIVERS = [
-    { id: 'size', name: 'Size', of: ['size'] }, { id: 'sector', name: 'Industry', of: [] },
+    { id: 'size', name: 'Size', of: ['size', 'lassets'] }, { id: 'sector', name: 'Industry', of: [] },
     { id: 'growth', name: 'Revenue growth', of: ['growth'] }, { id: 'profit', name: 'Profitability', of: ['margin', 'roa'] },
     { id: 'leverage', name: 'Leverage', of: ['lev', 'gross'] }, { id: 'cover', name: 'Interest cover', of: ['cov'] },
-    { id: 'cashflow', name: 'Cash flow to debt', of: ['ffo', 'fcf'] }, { id: 'cash', name: 'Cash to debt', of: ['cash'] }, { id: 'wc', name: 'Working capital', of: ['wc'] }
+    { id: 'cashflow', name: 'Cash flow to debt', of: ['ffo', 'fcf'] }, { id: 'capital', name: 'Balance sheet', of: ['re', 'eq', 'debtcap'] },
+    { id: 'cash', name: 'Cash to debt', of: ['cash'] }, { id: 'wc', name: 'Working capital', of: ['wc'] }
   ];
+
+  /* Equity and retained earnings are optional. A blank takes the median of rated companies. */
+  const known = v => v != null && v !== '' && Number.isFinite(+v);
+  const ratio = (v, assets, k) => known(v) && assets > 0 ? clamp(v / assets, -1, 1) : M.fill[k];
 
   /* Company in millions -> the measures, computed exactly as in training. Debt includes leases. */
   function measures(co) {
@@ -45,8 +50,13 @@
       cov: Math.log(clamp(ebitda / Math.max(interest, 0.1 * one), 0.3, 60)),
       ffo: clamp(ffo / d1, -0.2, 1.5), fcf: clamp(fcf / d1, -0.4, 1),
       cash: clamp(n0(co.cash) / d1, 0, 2),
+      re: ratio(co.re, co.assets, 're'), eq: ratio(co.eq, co.assets, 'eq'),
+      lassets: Math.log(Math.max(n0(co.assets) * fx, 1) / 1000) - Math.log(M.inflation),
+      debtcap: known(co.eq) ? clamp(debt / (debt + Math.max(co.eq, one)), 0, 1) : M.fill.debtcap,
       wc: rev > 0 ? clamp((n0(co.rec) + n0(co.inv) - n0(co.pay)) / rev, -0.2, 0.6) : 0
     };
+    // With negative cash flow, more debt would make the ratio look better. A change in debt may not do that.
+    if (co.from) for (const k of ['ffo', 'fcf']) x[k] = (co.from[1] > 0 ? Math.min : Math.max)(x[k], co.from[0][k]);
     return { x, ebitda, interest, debt, net, ffo, fcf, revUsd: rev * fx };
   }
 
@@ -107,7 +117,7 @@
   /* Change EBITDA, debt or interest rate and carry it through. Dividends do not affect the anchor. */
   function scenario(co, { ebitda = 0, debt = 0, rate: r = 0 }) {
     const e0 = n0(co.ebit) + n0(co.da), dE = Math.abs(e0) * ebitda, i0 = n0(co.int), i1 = i0 * (1 + debt) * (1 + r);
-    return { ...co, ebit: n0(co.ebit) + dE, debt: n0(co.debt) * (1 + debt), int: i1, cfo: n0(co.cfo) + dE - (i1 - i0) };
+    return { ...co, ebit: n0(co.ebit) + dE, debt: n0(co.debt) * (1 + debt), int: i1, cfo: n0(co.cfo) + dE - (i1 - i0), ...(debt ? { from: [measures(co).x, debt] } : {}) };
   }
   /* Smallest single change, in 5% steps, that moves the anchor by one notch. dir -1 = better. */
   function lever(co, key, dir) {

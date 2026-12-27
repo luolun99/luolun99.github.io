@@ -1,15 +1,20 @@
 {
   const E = window.Engine, M = window.MODEL, P = window.PEERS, $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const KEY = 'anchor-portfolio-v1', FX = { USD: 1, EUR: 1.15, GBP: 1.32, CHF: 1.24, JPY: 0.0065, CNY: 0.14, Other: 1 };
+  const KEY = 'anchor-portfolio-v2', FX = { USD: 1, EUR: 1.15, GBP: 1.32, CHF: 1.24, JPY: 0.0065, CNY: 0.14, Other: 1 };
+  // [key, name, plain explanation, required]
   const ROWS = [
-    ['Earnings'], ['rev', 'Revenue'], ['ebitda', 'EBITDA'], ['da', 'Depreciation and amortisation'],
-    ['Debt and cash'], ['debt', 'Total debt, including leases'], ['leaseLT', 'Of which leases'], ['leaseCost', 'Yearly lease cost, if known'], ['cash', 'Cash and liquid investments'],
-    ['Cash flow'], ['cfo', 'Operating cash flow'], ['capex', 'Capital expenditure'], ['int', 'Interest paid'], ['tax', 'Tax paid'],
-    ['Balance sheet'], ['assets', 'Total assets'], ['rec', 'Receivables'], ['inv', 'Inventory'], ['pay', 'Payables']
+    ['Earnings'], ['rev', 'Revenue', 'Total sales for the year. Top line of the income statement.', 1], ['revPrev', 'Revenue, year before', 'Shows growth. Leave blank if an earlier period is entered.'],
+    ['ebitda', 'EBITDA', 'Operating profit plus depreciation and amortisation. Leave out one-off impairments.', 1], ['da', 'Depreciation and amortisation', 'Usually in the cash flow statement.', 1],
+    ['Cash flow'], ['cfo', 'Operating cash flow', 'Cash from operating activities, in the cash flow statement.', 1], ['capex', 'Capital expenditure', 'Spending on property, equipment and software. Enter as a positive number.', 1],
+    ['int', 'Interest paid', 'Cash interest, or interest expense if that is all you have.', 1], ['tax', 'Tax paid', 'Cash taxes. Blank counts as zero.'],
+    ['Debt and cash'], ['debt', 'Total debt, including leases', 'Bank loans, bonds, overdrafts and lease liabilities, short and long term.', 1], ['leaseLT', 'Of which leases', 'The lease part of the figure above.'],
+    ['leaseCost', 'Yearly lease cost', 'In the lease note. Estimated from the lease debt if blank.'], ['cash', 'Cash and liquid investments', 'Cash, deposits and securities that can be sold quickly.', 1],
+    ['Balance sheet'], ['assets', 'Total assets', 'Bottom of the asset side of the balance sheet.', 1], ['eq', 'Shareholders’ equity', 'Improves the estimate. May be negative.'], ['re', 'Retained earnings', 'Accumulated profits or losses, inside equity. Improves the estimate.'],
+    ['rec', 'Receivables', 'Money owed by customers.'], ['inv', 'Inventory', 'Blank counts as zero.'], ['pay', 'Payables', 'Money owed to suppliers.']
   ];
   const KEYS = ROWS.filter(r => r[1]).map(r => r[0]), NAME = Object.fromEntries(ROWS.filter(r => r[1]));
-  const NEED = ['rev', 'ebitda', 'da', 'debt', 'cash', 'cfo', 'capex', 'int', 'assets'];
+  const NEED = ROWS.filter(r => r[3]).map(r => r[0]);
   const RK = ['own', 'sp', 'mdy', 'fitch'];
 
   // ---------- state ----------
@@ -23,7 +28,7 @@
   const borrower = o => ({ name: '', cur: 'USD', fx: '1', own: '', sp: '', mdy: '', fitch: '', inds: [['industrial', '100']], geo: [['us', '100']], periods: [period('Latest')], ...o });
   const sample = () => window.SAMPLE.map(s => borrower({
     name: s.name, sp: s.r[0], mdy: s.r[1], fitch: s.r[2], inds: [[s.sector, '100']],
-    periods: s.periods.map(p => period(p.label, { ...p, ebitda: p.ebit + p.da }))
+    periods: s.periods.map((p, i) => period(p.label, { ...p, ebitda: p.ebit + p.da, revPrev: i ? null : p.revPrev }))
   }));
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage may be blocked */ } };
 
@@ -34,7 +39,7 @@
     KEYS.forEach(k => { c[k] = num(p[k]); });
     c.leaseCur = 0; if (c.leaseCost == null && c.leaseLT) c.leaseCost = c.leaseLT * 0.2; // typical five-year lease book
     c.ebit = (c.ebitda || 0) - (c.da || 0);
-    c.revPrev = i > 0 ? num(b.periods[i - 1].rev) : null;
+    if (c.revPrev == null) c.revPrev = i > 0 ? num(b.periods[i - 1].rev) : null;
     return c;
   }
   function assess(b) {
@@ -58,12 +63,13 @@
   const SHOW = { // measures shown for each driver: [text for a value set]
     size: x => '$' + (v => f1(v, v < 10 ? 1 : 0))(Math.exp(x.size) * M.inflation) + 'bn revenue', growth: x => pc(x.growth), profit: x => pc(x.margin) + ' margin',
     leverage: x => (x.lev >= 12 ? '12x or more' : x.lev <= 0 ? 'net cash' : f1(x.lev) + 'x net'), cover: x => ex(x.cov), cashflow: x => pc(x.ffo) + ' FFO, ' + pc(x.fcf) + ' FCF',
-    cash: x => pc(x.cash), wc: x => pc(x.wc) + ' of revenue'
+    capital: x => pc(x.eq) + ' equity, ' + pc(x.re) + ' retained', cash: x => pc(x.cash), wc: x => pc(x.wc) + ' of revenue'
   };
   const band = k => Object.fromEntries(M.nums.map((n, i) => [n, M.bands[k][i]]));
 
   // ---------- portfolio table ----------
   const W = 330, X = s => 8 + (Math.min(20, Math.max(1, s)) - 1) / 19 * (W - 16), TICK = [1, 6, 9, 12, 15, 18];
+  const ticks = y => TICK.map(t => `<text x="${X(t)}" y="${y}" text-anchor="${t === 1 ? 'start' : 'middle'}">${E.SCALE[t - 1]}</text>`).join('');
   function strip(a) {
     const r = a.last.r; let h = TICK.map(t => `<line x1="${X(t)}" x2="${X(t)}" y1="0" y2="34" stroke="#dde2e9"/>`).join('') + `<line x1="${X(10.5)}" x2="${X(10.5)}" y1="0" y2="34" stroke="#8d99a8" stroke-dasharray="3 3"/>`;
     if (r) h += `<rect x="${X(r.low)}" y="12.5" width="${X(r.high) - X(r.low)}" height="9" fill="#b9c7d8"/>`;
@@ -84,28 +90,42 @@
     const ref = a.own || a.agency; if (!ref || !a.last.r) return '–';
     const d = Math.round(ref) - Math.round(a.last.r.anchor); return d ? `${notches(Math.abs(d))} ${d > 0 ? 'higher' : 'lower'}` : 'same';
   }
+  let filter = 'all';
+  const gapOf = a => { const ref = a.own || a.agency; return ref && a.last.r ? Math.round(ref) - Math.round(a.last.r.anchor) : 0; };
   function portfolio() {
-    $('ph').innerHTML = `<tr><th>Borrower</th><th>Anchor</th><th class="sc"><svg viewBox="0 0 ${W} 16" style="height:16px" aria-hidden="true">${TICK.map(t => `<text x="${X(t)}" y="12" text-anchor="${t === 1 ? 'start' : 'middle'}">${E.SCALE[t - 1]}</text>`).join('')}</svg></th><th>Change</th><th>Trend</th><th class="num">Net debt /<br>EBITDA</th><th class="num">Interest<br>cover</th><th class="num">EBITDA fall<br>to lose a notch</th><th>Gap to other rating</th></tr>`;
-    $('pb').innerHTML = S.list.map((b, i) => {
-      const a = R[i], r = a.last.r, d = step(a);
-      return `<tr data-i="${i}"${i === S.sel ? ' class="on"' : ''}><td><button class="nm" aria-pressed="${i === S.sel}">${esc(b.name || 'Unnamed borrower')}<small>${esc(a.last.label)}</small></button></td>` + (r
+    const ups = R.filter(a => step(a) > 0).length, downs = R.filter(a => step(a) < 0).length, n = S.list.length, part = R.filter(a => !a.last.r).length;
+    $('pfsum').textContent = `${n} ${n === 1 ? 'borrower' : 'borrowers'}. Since the period before, ${downs} weakened and ${ups} improved.${part ? ` ${part} still ${part === 1 ? 'needs' : 'need'} figures.` : ''}`;
+    $('seg').querySelectorAll('button').forEach(t => t.setAttribute('aria-pressed', t.dataset.f === filter));
+    $('ph').innerHTML = `<tr><th>Borrower</th><th>${help('Anchor')}</th><th class="sc"><svg viewBox="0 0 ${W} 16" style="height:16px" aria-hidden="true">${ticks(12)}</svg></th><th>Change</th><th>Trend</th><th class="num">Net debt /<br>EBITDA</th><th class="num">Interest<br>cover</th><th class="num">EBITDA fall to<br>lose a ${help('notch')}</th><th>Compared with<br>other rating</th></tr>`;
+    const q = $('q').value.trim().toLowerCase(), val = a => a.last.r ? a.last.r.anchor : 99, room = a => a.drop === null ? 2 : -a.drop;
+    const by = { none: () => 0, weak: (x, y) => val(R[y]) - val(R[x]), strong: (x, y) => val(R[x]) - val(R[y]), change: (x, y) => (step(R[x]) ?? 0) - (step(R[y]) ?? 0), room: (x, y) => room(R[x]) - room(R[y]), name: (x, y) => S.list[x].name.localeCompare(S.list[y].name) }[$('sort').value];
+    const ids = S.list.map((b, i) => i).filter(i => S.list[i].name.toLowerCase().includes(q) && (filter === 'all' || (filter === 'down' ? step(R[i]) < 0 : Math.abs(gapOf(R[i])) >= 2))).sort(by);
+    $('pb').innerHTML = ids.map(i => {
+      const b = S.list[i], a = R[i], r = a.last.r, d = step(a);
+      return `<tr data-i="${i}"><td><button class="nm">${esc(b.name || 'Unnamed company')}<small>${esc(a.last.label)}</small></button></td>` + (r
         ? `<td class="r">${r.rating}</td><td class="sc">${strip(a)}</td><td>${d === null ? '–' : d === 0 ? 'none' : `<span class="${d > 0 ? 'up' : 'down'}">${notches(Math.abs(d))} ${d > 0 ? 'up' : 'down'}</span>`}</td><td>${spark(a)}</td><td class="num">${lev(r)}</td><td class="num">${cover(r)}</td><td class="num">${a.drop === null ? 'over 90%' : pc(-a.drop)}</td><td>${gapText(a)}</td>`
-        : `<td class="r">–</td><td colspan="7">${esc(problem(a.last))}</td>`) + '</tr>';
-    }).join('') || '<tr><td colspan="9">No borrowers yet. Add one, import a CSV file or load the sample.</td></tr>';
-    $('pb').querySelectorAll('tr[data-i]').forEach(t => { t.onclick = () => { S.sel = +t.dataset.i; form(); go(); }; });
+        : `<td class="r">–</td><td colspan="7">Figures missing. Open to continue.</td>`) + '</tr>';
+    }).join('') || '<tr><td colspan="9">No borrower matches. Clear the name filter or choose All.</td></tr>';
+    $('pb').querySelectorAll('tr[data-i]').forEach(t => { t.onclick = () => open(+t.dataset.i); });
   }
   const join = l => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
   const problem = p => p.bad.length ? `Not a number: ${join(p.bad.map(k => NAME[k].toLowerCase().replace('ebitda', 'EBITDA')))}.` : `Still needs ${join(p.miss.map(k => NAME[k].toLowerCase().replace('ebitda', 'EBITDA')))}.`;
 
   // ---------- one borrower ----------
   function detail() {
-    const b = S.list[S.sel], a = R[S.sel]; $('borrower').hidden = $('figures').hidden = !b; if (!b) return;
-    const r = a.last.r; $('bname').textContent = b.name || 'Unnamed borrower'; $('fh').textContent = 'Figures for ' + (b.name || 'unnamed borrower');
-    trend(b, a); $('detail').hidden = !r; $('rating').textContent = r ? r.rating : '–';
-    if (!r) { $('under').textContent = problem(a.last); $('flags').innerHTML = ''; return; }
-    $('under').textContent = `${E.MOODYS[Math.round(r.anchor) - 1]} on Moody’s scale, ${a.last.label}. Likely range ${E.label(r.high)} to ${E.label(r.low)}. Ranges built this way held the actual rating for ${pc(M.cover[0])} of companies in the test.`;
+    const b = S.list[S.sel], a = R[S.sel]; if (!b) return;
+    const r = a.last.r; $('bname').textContent = b.name || 'Unnamed company';
+    $('bmeta').textContent = `${Object.keys(toObj(b.inds)).map(k => E.SECTORS[k]).join(', ')}. Latest figures: ${a.last.label}.`;
+    $('ov').hidden = !r; $('incomplete').hidden = !!r;
+    if (!r) { $('incomplete').innerHTML = `<h2>Almost there</h2><p>${esc(problem(a.last))}</p><button class="main" data-act="${b.periods.length > 1 ? 'figures' : 'resume'}">${b.periods.length > 1 ? 'Fill in the figures' : 'Continue entering figures'}</button>`; return; }
+    $('rating').textContent = r.rating; $('under').innerHTML = `${E.MOODYS[Math.round(r.anchor) - 1]} on Moody’s scale<br>${help('Likely range')} ${E.label(r.high)} to ${E.label(r.low)}`;
+    const ef = E.explain(r.x, a.last.c.inds).effects, l = E.DRIVERS.map(d => [d.name.toLowerCase(), -ef[d.id]]).sort((p, q) => q[1] - p[1]), good = l.filter(x => x[1] > 0.3).slice(0, 2), weak = l.filter(x => x[1] < -0.3).slice(-2).reverse(), d = step(a);
+    $('says').textContent = `Companies with figures like these tend to be rated around ${r.rating}${r.anchor < 10.5 ? ', which is investment grade' : ', below investment grade'}. ${good.length ? `It is helped most by ${join(good.map(x => x[0]))}` : ''}${good.length && weak.length ? ' and held back by ' : weak.length ? 'It is held back by ' : ''}${weak.length ? join(weak.map(x => x[0])) : ''}${good.length || weak.length ? '.' : ''}${d ? ` That is ${notches(Math.abs(d))} ${d > 0 ? 'better' : 'weaker'} than in ${a.prev.label}.` : ''}`;
+    $('ladder').innerHTML = `<svg viewBox="0 0 ${W} 14" aria-hidden="true">${ticks(10)}</svg>` + strip(a);
     $('flags').innerHTML = flags(b, a).map(t => `<li>${esc(t)}</li>`).join('');
-    drivers(a); gap(b, a); stress(); peers(b, a);
+    const T = ['BBB', 'BB', 'B'].map(k => band(k)), line = (n, v, f) => `<tr><td>${n}</td><td class="num"><b>${v}</b></td>${T.map(t => `<td class="num">${f(t)}</td>`).join('')}</tr>`;
+    $('ratios').innerHTML = `<table><thead><tr><th></th><th class="num">Now</th><th class="num">Typical<br>BBB</th><th class="num">Typical<br>BB</th><th class="num">Typical<br>B</th></tr></thead><tbody>${line('Net debt / EBITDA', lev(r), t => f1(t.lev) + 'x')}${line('Interest cover', cover(r), t => ex(t.cov))}${line(help('FFO') + ' / debt', pc(r.x.ffo), t => pc(t.ffo))}${line('Free cash flow / debt', fcfd(r), t => pc(t.fcf))}${line('EBITDA margin', pc(r.x.margin), t => pc(t.margin))}</tbody></table>`;
+    if (VIEW === 'overview') trend(b, a); drivers(a); gap(b, a); stress(); peers(b, a);
   }
   function flags(b, a) {
     const r = a.last.r, x = r.x, o = [], q = k => M.nums.indexOf(k);
@@ -143,12 +163,12 @@
     const sectors = Object.keys(a.last.c.inds).map(k => E.SECTORS[k]).join(', ') || E.SECTORS.industrial;
     $('db').innerHTML = rows.map(d => {
       const e = -now.effects[d.id], c = was ? was.effects[d.id] - now.effects[d.id] : 0, w = Math.abs(e) / max * 72;
-      return `<tr><td><b>${d.name}</b></td><td>${d.id === 'sector' ? esc(sectors) : SHOW[d.id](r.x)}</td><td><div class="fx"><svg viewBox="0 0 150 22" preserveAspectRatio="none" aria-hidden="true"><rect x="${e >= 0 ? 75 : 75 - w}" y="4" width="${w}" height="14" fill="${e >= 0 ? '#1f3a5f' : '#a8322d'}"/><line x1="75" x2="75" y1="0" y2="22" stroke="#5d6673"/></svg><span class="num">${signed(e)}</span></div></td><td class="num">${pc(Math.abs(e) / total)}</td><td class="num">${pc(M.weights[d.id])}</td>${was ? `<td class="num ${c > 0.05 ? 'up' : c < -0.05 ? 'down' : ''}">${signed(c)}</td>` : ''}${T.map(t => `<td>${d.id === 'sector' ? '–' : SHOW[d.id](t[1])}</td>`).join('')}</tr>`;
+      return `<tr><td><b>${help(d.name)}</b></td><td>${d.id === 'sector' ? esc(sectors) : SHOW[d.id](r.x)}</td><td><div class="fx"><svg viewBox="0 0 150 22" preserveAspectRatio="none" aria-hidden="true"><rect x="${e >= 0 ? 75 : 75 - w}" y="4" width="${w}" height="14" fill="${e >= 0 ? '#1f3a5f' : '#a8322d'}"/><line x1="75" x2="75" y1="0" y2="22" stroke="#5d6673"/></svg><span class="num">${signed(e)}</span></div></td><td class="num">${pc(Math.abs(e) / total)}</td><td class="num">${pc(M.weights[d.id])}</td>${was ? `<td class="num ${c > 0.05 ? 'up' : c < -0.05 ? 'down' : ''}">${signed(c)}</td>` : ''}${T.map(t => `<td>${d.id === 'sector' ? '–' : SHOW[d.id](t[1])}</td>`).join('')}</tr>`;
     }).join('');
   }
   function gap(b, a) {
     const r = a.last.r, refs = [['Your own rating', a.own], ['The agency average', a.agency]].filter(x => x[1]);
-    if (!refs.length) { $('gap').innerHTML = '<p>Enter your own rating or an agency rating under Figures to see how far the anchor is from it and what explains the difference.</p>'; return; }
+    if (!refs.length) { $('gap').innerHTML = '<p>No rating entered yet. Add your own or an agency rating to see how far the anchor is from it and what explains the difference.</p><button data-act="figures">Add a rating</button>'; return; }
     const e = E.explain(r.x, a.last.c.inds).effects;
     $('gap').innerHTML = refs.map(([n, v]) => {
       const g = Math.round(v) - Math.round(r.anchor), s = E.gapShare(v - r.anchor); // g > 0: anchor is better
@@ -161,9 +181,10 @@
     const a = R[S.sel]; const [e, d, i] = ['s1', 's2', 's3'].map(k => $(k).value / 100);
     $('o1').textContent = pc(e); $('o2').textContent = pc(d); $('o3').textContent = pc(i); if (!a || !a.last.r) return;
     const r = a.last.r, q = E.rate(E.scenario(a.last.c, { ebitda: -e, debt: d, rate: i })), n = Math.round(q.anchor) - Math.round(r.anchor);
-    $('sres').innerHTML = `<b>${q.rating}</b> ${n ? `after stress, ${notches(Math.abs(n))} ${n > 0 ? 'lower' : 'higher'}` : e || d || i ? 'after stress, unchanged' : 'today'}. Net debt / EBITDA ${lev(q)}, interest cover ${cover(q)}.`;
+    $('sres').innerHTML = `<b>${q.rating}</b>${n ? `${notches(Math.abs(n))} ${n > 0 ? 'lower' : 'higher'} than today (${r.rating})` : e || d || i ? `No change from today (${r.rating})` : 'Today'}<p>Net debt / EBITDA ${lev(q)}</p><p>Interest cover ${cover(q)}</p>`;
+    $('scen').querySelectorAll('button').forEach(t => t.setAttribute('aria-pressed', t.dataset.s === ['s1', 's2', 's3'].map(k => $(k).value).join()));
     const t = (k, dir) => { const v = E.lever(a.last.c, k, dir); return v === null ? 'not within reach' : `${v > 0 ? '+' : '−'}${pc(Math.abs(v))}`; };
-    $('levers').innerHTML = `<table><thead><tr><th>Change alone that moves the anchor</th><th class="num">One notch up</th><th class="num">One notch down</th></tr></thead><tbody><tr><td>EBITDA</td><td class="num">${t('ebitda', -1)}</td><td class="num">${t('ebitda', 1)}</td></tr><tr><td>Debt</td><td class="num">${t('debt', -1)}</td><td class="num">${t('debt', 1)}</td></tr></tbody></table>`;
+    $('levers').innerHTML = `<table><thead><tr><th>This change alone moves the anchor</th><th class="num">One notch up</th><th class="num">One notch down</th></tr></thead><tbody><tr><td>EBITDA</td><td class="num">${t('ebitda', -1)}</td><td class="num">${t('ebitda', 1)}</td></tr><tr><td>Debt</td><td class="num">${t('debt', -1)}</td><td class="num">${t('debt', 1)}</td></tr></tbody></table>`;
   }
   const row = (name, r, ag, cls) => `<tr${cls ? ' class="me"' : ''}><td>${esc(name)}</td>${ag.map(x => `<td class="num">${esc(x || '–')}</td>`).join('')}<td class="num">${r.rating}</td><td class="num">${f1(r.revUsd / 1000)}</td><td class="num">${r.revUsd > 0 ? pc(r.x.margin) : '–'}</td><td class="num">${lev(r)}</td><td class="num">${cover(r)}</td><td class="num">${fcfd(r)}</td></tr>`;
   function peers(b, a) {
@@ -190,12 +211,12 @@
     sum();
   }
   function form() {
-    const b = S.list[S.sel]; if (!b) return;
+    const b = S.list[S.sel]; if (!b) return; $('units').textContent = `Millions of ${b.cur === 'Other' ? 'your currency' : b.cur}, 12 months per period, oldest first.`;
     $('name').value = b.name; $('cur').value = b.cur; $('fx').value = b.fx; RK.forEach(k => { $(k).value = b[k]; });
     $('fxrow').hidden = $('fxhint').hidden = b.cur === 'USD';
     split('indsplit', b, 'inds', indOpts, 'industry', Object.keys(E.SECTORS)); split('geosplit', b, 'geo', geoOpts, 'region', Object.keys(E.REGIONS));
     $('gh').innerHTML = `<tr><th>Period</th>${b.periods.map((p, i) => `<th><input data-p="${i}" data-k="label" aria-label="Name of period ${i + 1}" value="${esc(p.label)}"></th>`).join('')}</tr>`;
-    $('gb').innerHTML = ROWS.map(([k, n]) => n ? `<tr><td>${n}</td>${b.periods.map((p, i) => `<td><input data-p="${i}" data-k="${k}" inputmode="decimal" autocomplete="off" aria-label="${n}, ${esc(p.label)}" value="${esc(p[k])}"></td>`).join('')}</tr>` : `<tr class="g"><td>${k}</td>${b.periods.map(() => '<td></td>').join('')}</tr>`).join('');
+    $('gb').innerHTML = ROWS.map(([k, n, , need]) => n ? `<tr><td>${help(n)}${need ? '' : ' <span class="hint">optional</span>'}</td>${b.periods.map((p, i) => `<td><input data-p="${i}" data-k="${k}" inputmode="decimal" autocomplete="off" aria-label="${n}, ${esc(p.label)}" value="${esc(p[k])}"></td>`).join('')}</tr>` : `<tr class="g"><td>${k}</td>${b.periods.map(() => '<td></td>').join('')}</tr>`).join('');
     document.querySelectorAll('.grid input').forEach(t => { t.oninput = () => { b.periods[+t.dataset.p][t.dataset.k] = t.value; if (t.dataset.k !== 'label') t.setAttribute('aria-invalid', Number.isNaN(num(t.value))); later(); }; });
     $('rmp').disabled = b.periods.length < 2;
   }
@@ -216,6 +237,7 @@
     const shares = (t, table, dflt) => { const r = String(t || '').split(/[|;]/).map(x => x.split(':').map(y => y.trim())).filter(x => table[x[0]]); return r.length ? r.map(x => [x[0], x[1] || '100']) : dflt; };
     rows.forEach((r, n) => {
       const o = {}; col.forEach((c, i) => { if (low[c]) o[low[c]] = (r[i] || '').trim().replace(/^'(?=[=+@-])/, ''); });
+      if (o.borrower && o.borrower.startsWith('Industry codes:')) return; // help row of the template
       if (!o.borrower) { bad.push(n + 2); return; }
       let b = out.find(x => x.name === o.borrower);
       if (!b) { const cur = FX[o.currency] ? o.currency : 'USD'; b = borrower({ name: o.borrower, cur, fx: o.usd_per_unit || String(FX[cur]), inds: shares(o.industries, E.SECTORS, [['industrial', '100']]), geo: shares(o.regions, E.REGIONS, [['us', '100']]), periods: [] }); out.push(b); }
@@ -246,39 +268,175 @@
     });
   }
 
-  // ---------- wiring ----------
-  let timer = 0; const later = () => { clearTimeout(timer); timer = setTimeout(go, 150); };
-  function go() { clearTimeout(timer); S.sel = Math.min(S.sel, Math.max(0, S.list.length - 1)); R = S.list.map(assess); keep(); portfolio(); detail(); }
-  const say = t => { $('msg').textContent = t; };
+  // ---------- help on terms ----------
+  const TERMS = {
+    'Anchor': 'The rating that companies with similar figures tend to get from the three large agencies. A starting point, not a final rating.',
+    'Notch': 'One step on the rating scale, for example from BB+ to BB.',
+    'Likely range': 'Where the actual rating fell for about four in five companies in the test.',
+    'Investment grade': 'BBB- and above. Many lenders and funds treat this as the line between lower and higher risk.',
+    'EBITDA': 'Earnings before interest, tax, depreciation and amortisation. A rough measure of cash earnings.',
+    'FFO': 'Funds from operations: EBITDA minus interest and tax.',
+    'Free cash flow': 'Operating cash flow minus capital expenditure.',
+    'Interest cover': 'EBITDA divided by interest. Shows how easily the company can pay its interest.',
+    'Leverage': 'Debt compared with yearly EBITDA. Lower is safer.',
+    'Size': 'Revenue and total assets. Larger companies tend to be rated higher.',
+    'Industry': 'How agencies have tended to rate companies in this industry with the same figures.',
+    'Profitability': 'EBITDA margin and operating profit on assets.',
+    'Revenue growth': 'Change in revenue from the year before.',
+    'Cash flow to debt': 'FFO and free cash flow, each divided by total debt.',
+    'Balance sheet': 'Equity, retained earnings and debt as a share of the balance sheet. Past losses weigh on it.',
+    'Cash to debt': 'Cash and liquid investments divided by total debt.',
+    'Working capital': 'Receivables plus inventory minus payables, compared with revenue.'
+  };
+  const LOW = Object.fromEntries([...Object.entries(TERMS), ...ROWS.filter(r => r[1]).map(r => [r[1], r[2]])].map(([k, v]) => [k.toLowerCase(), v]));
+  function help(t) { return LOW[t.toLowerCase()] ? `<button type="button" class="h" data-help="${esc(t)}">${t}</button>` : t; }
+  let tipFor = null;
+  function showHelp(el) {
+    const t = $('tip'), r = el.getBoundingClientRect(); t.textContent = LOW[el.dataset.help.toLowerCase()]; t.style.opacity = 1; tipFor = el;
+    t.style.left = Math.max(8, Math.min(innerWidth - 300, r.left)) + 'px'; t.style.top = (r.bottom + t.offsetHeight + 12 > innerHeight ? r.top - t.offsetHeight - 6 : r.bottom + 6) + 'px';
+  }
+  const hideHelp = () => { if (tipFor) { $('tip').style.opacity = 0; tipFor = null; } };
+  document.addEventListener('pointerover', e => { const h = e.target.closest('[data-help]'); if (h) showHelp(h); else hideHelp(); });
+  document.addEventListener('focusin', e => { const h = e.target.closest('[data-help]'); if (h) showHelp(h); else hideHelp(); });
+  addEventListener('scroll', hideHelp, true);
+
+  // ---------- guided entry ----------
+  const STEPS = [
+    ['The company', 'Who are you looking at?', 'The industry matters because agencies judge the same ratios differently from one industry to another.'],
+    ['Earnings and cash flow', 'What does it earn?', ''],
+    ['Debt and balance sheet', 'What does it owe and own?', ''],
+    ['Compare', 'Does it already have a rating?', 'Optional. Enter your own view or an agency rating to see how far the anchor is from it.']
+  ];
+  const PART = { 1: ['rev', 'revPrev', 'ebitda', 'da', 'cfo', 'capex', 'int', 'tax'], 2: ['debt', 'leaseLT', 'leaseCost', 'cash', 'assets', 'eq', 're', 'rec', 'inv', 'pay'] };
+  let stepNo = 0;
+  const warn = (p, k) => { // likely slips, shown beside the field
+    const v = num(p[k]), g = x => num(p[x]) || 0; if (Number.isNaN(v)) return 'Use digits only, for example 1250.5.'; if (v === null) return '';
+    if (k === 'rev' && v <= 0) return 'Revenue should be above zero.';
+    if (k === 'ebitda' && g('rev') && v > g('rev')) return 'EBITDA is higher than revenue. Check the units.';
+    if (k === 'da' && v < 0) return 'Enter this as a positive number.';
+    if (['capex', 'int', 'debt', 'cash', 'assets', 'leaseLT', 'leaseCost', 'rec', 'inv', 'pay'].includes(k) && v < 0) return 'Enter this as a positive number.';
+    if (k === 'leaseLT' && g('debt') && v > g('debt')) return 'Leases are higher than total debt. Include leases in total debt.';
+    if (k === 'cash' && g('assets') && v > g('assets')) return 'Cash is higher than total assets. Check the units.';
+    if (k === 'assets' && g('debt') && g('debt') > 3 * v) return 'Debt is more than three times total assets. Check the units.';
+    if (k === 'int' && g('debt') && v > 0.3 * g('debt')) return 'Interest is more than 30% of debt. Check both figures.';
+    return '';
+  };
+  function wizard() {
+    const b = S.list[S.sel]; if (!b) return; const p = b.periods[b.periods.length - 1], st = STEPS[stepNo], unit = b.cur === 'Other' ? 'your currency' : b.cur;
+    $('wtitle').textContent = b.name || 'Rate a company';
+    $('steps').innerHTML = STEPS.map((x, i) => `<li${i === stepNo ? ' aria-current="step"' : i < stepNo ? ' class="done"' : ''}><button data-step="${i}">${i + 1}. ${x[0]}</button></li>`).join('');
+    let h = `<h2>${st[1]}</h2><p>${st[2] || `Millions of ${esc(unit)}, for the 12 months called ${esc(p.label)}. Take the figures from the annual accounts.`}</p>`;
+    const q = (id, name, note, field, opt) => `<div class="q"><label for="${id}">${name}${opt ? ' <em>(optional)</em>' : ''}<small>${note}</small></label>${field}<p class="warn" id="w-${id}"></p></div>`;
+    const sel = (id, list, v, none) => `<select id="${id}">${none ? `<option value="">${none}</option>` : ''}${list.map(([k, n]) => `<option value="${k}"${k === v ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
+    if (stepNo === 0) h += q('z-name', 'Company name', 'Any name you will recognise.', `<input id="z-name" autocomplete="off" value="${esc(b.name)}">`) + q('z-ind', 'Main industry', b.inds.length > 1 ? 'This company has several. Edit the split under Figures.' : 'Pick the one with the most revenue. You can add a split later under Figures.', sel('z-ind', Object.entries(E.SECTORS), b.inds[0][0])) + q('z-geo', 'Main region', 'Used to find similar companies.', sel('z-geo', Object.entries(E.REGIONS), b.geo[0][0])) + q('z-label', 'Period', 'Name of the financial year, for example FY2025.', `<input id="z-label" autocomplete="off" value="${esc(p.label)}">`) + q('z-cur', 'Currency of the accounts', 'Exchange rates are preset and can be changed under Figures.', sel('z-cur', Object.keys(FX).map(k => [k, k]), b.cur));
+    else if (stepNo < 3) h += PART[stepNo].map(k => { const r = ROWS.find(x => x[0] === k); return q('z-' + k, r[1], r[2], `<input id="z-${k}" data-z="${k}" inputmode="decimal" autocomplete="off" value="${esc(p[k])}">`, !r[3]); }).join('');
+    else h += RK.map((k, i) => q('z-' + k, ['Your own rating', 'S&amp;P', 'Moody’s', 'Fitch'][i], i ? 'Long-term issuer rating.' : 'From your own analysis or internal model.', sel('z-' + k, (k === 'mdy' ? E.MOODYS : E.SCALE).map(x => [x, x]), b[k], 'None'))).join('');
+    $('wbody').innerHTML = h; $('wback').hidden = stepNo === 0; $('wnext').textContent = stepNo === 3 ? 'See the result' : 'Continue';
+    const on = (id, ev, f) => { const t = $(id); if (t) t[ev] = () => { f(t.value); later(); }; };
+    on('z-name', 'oninput', v => { b.name = v; }); on('z-label', 'oninput', v => { p.label = v; }); on('z-ind', 'onchange', v => { b.inds[0][0] = v; }); on('z-geo', 'onchange', v => { b.geo[0][0] = v; });
+    on('z-cur', 'onchange', v => { b.cur = v; b.fx = String(FX[v]); }); RK.forEach(k => on('z-' + k, 'onchange', v => { b[k] = v; }));
+    const check = k => { const w = $('w-z-' + k); if (w) { w.textContent = warn(p, k); $('z-' + k).setAttribute('aria-invalid', Number.isNaN(num(p[k]))); } };
+    (PART[stepNo] || []).forEach(k => { check(k); $('z-' + k).oninput = e => { p[k] = e.target.value; PART[stepNo].forEach(check); later(); }; });
+    live();
+  }
+  function live() {
+    if (VIEW !== 'new' || !S.list[S.sel]) return; const a = R[S.sel], r = a.last.r, left = a.last.miss || [];
+    $('live').innerHTML = r ? `<b>${r.rating}</b><p>Anchor so far. Likely range ${E.label(r.high)} to ${E.label(r.low)}.</p>` : `<b>–</b><p>${a.last.bad.length ? 'One figure is not a number.' : `The anchor appears here after ${left.length} more ${left.length === 1 ? 'figure' : 'figures'}.`}</p>`;
+  }
+
+  // ---------- screens ----------
+  const BV = ['overview', 'drivers', 'similar', 'stress', 'figures'], TITLE = { start: 'Start', portfolio: 'Portfolio', new: 'Rate a company', guide: 'How it works' };
+  let VIEW = 'portfolio';
+  function route() {
+    let v = location.hash.slice(1); if (![...BV, 'portfolio', 'new', 'guide'].includes(v)) v = 'portfolio';
+    if (!S.list.length && v !== 'guide') v = 'start';
+    if (['drivers', 'similar', 'stress'].includes(v) && !R[S.sel].last.r) v = 'overview';
+    const moved = v !== VIEW; VIEW = v;
+    document.querySelectorAll('[data-view]').forEach(x => { x.hidden = x.dataset.view !== v; }); $('bhead').hidden = !BV.includes(v);
+    document.querySelectorAll('.tabs a').forEach(x => { if (x.hash === '#' + v) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
+    document.querySelectorAll('[data-nav]').forEach(x => { if (x.dataset.nav === v) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
+    const t = BV.includes(v) ? S.list[S.sel].name || 'Unnamed company' : TITLE[v]; $('mtitle').textContent = t; document.title = `${t} – Anchor`;
+    drawer(false); side(); if (v === 'portfolio') portfolio(); if (v === 'new') wizard(); if (BV.includes(v)) detail(); if (v === 'figures') form();
+    if (moved) { scrollTo(0, 0); $('msg').textContent = ''; }
+  }
+  const to = v => { if (location.hash === '#' + v) route(); else location.hash = v; };
+  function open(i, v) { S.sel = i; keep(); ['s1', 's2', 's3'].forEach(k => { $(k).value = 0; }); to(v || 'overview'); }
+  function side() {
+    $('sidelist').innerHTML = S.list.map((b, i) => `<li><button data-b="${i}"${(BV.includes(VIEW) || VIEW === 'new') && i === S.sel ? ' aria-current="true"' : ''}><span>${esc(b.name || 'Unnamed company')}</span><b>${R[i].last.r ? R[i].last.r.rating : '–'}</b></button></li>`).join('');
+  }
+  const drawer = o => { $('side').classList.toggle('open', o); $('menu').setAttribute('aria-expanded', o); };
+
+  // ---------- find ----------
+  let hits = [], at = 0;
+  function find() {
+    const q = $('fq').value.trim().toLowerCase(), has = S.list[S.sel], all = [
+      ...S.list.map((b, i) => [b.name || 'Unnamed company', R[i].last.r ? `Borrower, ${R[i].last.r.rating}` : 'Borrower', () => open(i)]),
+      ['Portfolio', 'Page', () => to('portfolio')], ['Add a company', 'Action', () => act2('add')], ['Import CSV file', 'Action', () => act2('import')], ['Export all to CSV', 'Action', () => act2('export')], ['Download empty template', 'Action', () => act2('template')],
+      ...(has ? [['What drives it', 'drivers'], ['Similar companies', 'similar'], ['Stress test', 'stress'], ['Edit figures', 'figures']].map(([n, v]) => [n, has.name || 'Unnamed company', () => to(v)]) : []),
+      ['How accurate it is', 'Guide', () => guide('g-acc')], ['Where it is weak', 'Guide', () => guide('g-weak')], ['The method', 'Guide', () => guide('g-how')],
+      ...(q ? Object.keys(TERMS).map(t => [t, 'Term', () => guide('g-terms')]) : [])];
+    hits = all.filter(x => (x[0] + ' ' + x[1]).toLowerCase().includes(q)).slice(0, 12); at = 0; drawHits();
+  }
+  function drawHits() { $('fl').innerHTML = hits.map((x, i) => `<li><button data-h="${i}"${i === at ? ' class="on"' : ''}>${esc(x[0])}<span>${esc(x[1])}</span></button></li>`).join('') || '<li><p class="hint" style="padding:10px 14px">Nothing found. Try a company name or a word such as leverage.</p></li>'; const o = $('fl').querySelector('.on'); if (o) o.scrollIntoView({ block: 'nearest' }); }
+  const pick = i => { const x = hits[i]; if (x) { $('finder').close(); x[2](); } };
+  const guide = id => { to('guide'); setTimeout(() => $(id).scrollIntoView(), 60); };
+  $('fq').oninput = find;
+  $('fq').onkeydown = e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); at = Math.max(0, Math.min(hits.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1))); drawHits(); } else if (e.key === 'Enter') { e.preventDefault(); pick(at); } };
+  $('fl').onclick = e => { const b = e.target.closest('[data-h]'); if (b) pick(+b.dataset.h); };
+  $('finder').onclick = e => { if (e.target === $('finder')) $('finder').close(); };
+  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if ($('finder').open) $('finder').close(); else act2('find'); } if (e.key === 'Escape') { drawer(false); hideHelp(); closeMenus(); } });
+
+  // ---------- actions ----------
+  let timer = 0, toast = 0; const later = () => { clearTimeout(timer); timer = setTimeout(go, 150); };
+  function go() { clearTimeout(timer); S.sel = Math.min(S.sel, Math.max(0, S.list.length - 1)); R = S.list.map(assess); keep(); side(); if (VIEW === 'portfolio') portfolio(); if (BV.includes(VIEW)) detail(); if (VIEW === 'new') live(); }
+  function say(t, undo) {
+    clearTimeout(toast); $('msg').textContent = t;
+    if (undo) { const b = document.createElement('button'); b.className = 'link'; b.textContent = 'Undo'; b.onclick = () => { undo(); $('msg').textContent = ''; }; $('msg').append(b); }
+    toast = setTimeout(() => { $('msg').textContent = ''; }, undo ? 12000 : 6000);
+  }
+  const closeMenus = x => document.querySelectorAll('.menu[open]').forEach(m => { if (m !== x) m.open = false; });
+  function swap(list, text) { const old = S; S = { list, sel: 0 }; go(); to('portfolio'); route(); say(text, old.list.length ? () => { S = old; go(); route(); } : null); }
+  const ACT = {
+    menu: () => drawer(!$('side').classList.contains('open')),
+    find: () => { drawer(false); $('fq').value = ''; find(); $('finder').showModal(); },
+    add: () => { S.list.push(borrower({ periods: [period('FY' + (new Date().getFullYear() - 1))] })); S.sel = S.list.length - 1; stepNo = 0; go(); to('new'); route(); $('z-name').focus(); },
+    resume: () => { const i = [1, 2].find(n => PART[n].some(k => NEED.includes(k) && num(S.list[S.sel].periods[0][k]) === null)); stepNo = i || 1; to('new'); },
+    back: () => { stepNo--; wizard(); scrollTo(0, 0); }, leave: () => to(S.list.length ? 'portfolio' : 'start'),
+    next: () => { if (stepNo === 3) { to('overview'); return; } stepNo++; wizard(); scrollTo(0, 0); const f = $('wbody').querySelector('input,select'); if (f) f.focus({ preventScroll: true }); },
+    figures: () => to('figures'), import: () => $('file').click(), sample: () => swap(sample(), 'Opened the example portfolio of six listed companies.'),
+    addp: () => { const b = S.list[S.sel], y = /^(.*?)(\d{4})$/.exec(b.periods[b.periods.length - 1].label); b.periods.push(period(y ? y[1] + (+y[2] + 1) : `Period ${b.periods.length + 1}`)); go(); to('figures'); form(); say('Added a period on the right. The anchor updates once its figures are in.'); },
+    rmp: () => { const b = S.list[S.sel], p = b.periods.pop(); form(); go(); say(`Removed ${p.label}.`, () => { b.periods.push(p); go(); route(); }); },
+    rmb: () => { const i = S.sel, b = S.list.splice(i, 1)[0]; S.sel = 0; go(); to('portfolio'); route(); say(`Removed ${b.name || 'the company'}.`, () => { S.list.splice(i, 0, b); S.sel = i; go(); route(); }); },
+    copy: async () => { const b = S.list[S.sel], r = R[S.sel].last.r; if (!r) return say('There is no anchor to copy yet.'); const t = `${b.name || 'Company'}, ${R[S.sel].last.label}: anchor ${r.rating}, likely range ${E.label(r.high)} to ${E.label(r.low)}. Net debt / EBITDA ${lev(r)}, interest cover ${cover(r)}, free cash flow / debt ${fcfd(r)}. Indicative estimate, not a credit rating.`; try { await navigator.clipboard.writeText(t); say('Summary copied.'); } catch (e) { say('Your browser blocked copying.'); } },
+    export: () => { if (!S.list.length) return say('There is nothing to export yet.'); download('anchor-ratings.csv', [[...HEAD, 'anchor', 'range_from', 'range_to'], ...S.list.flatMap((b, i) => b.periods.map((p, j) => { const r = R[i].per[j].r; return [b.name, p.label, b.cur, b.fx, b.inds.map(x => x.join(':')).join('|'), b.geo.map(x => x.join(':')).join('|'), b.own, b.sp, b.mdy, b.fitch, ...KEYS.map(k => { const n = num(p[k]); return n === null || Number.isNaN(n) ? p[k] : n; }), r ? r.rating : '', r ? E.label(r.low) : '', r ? E.label(r.high) : '']; }))]); },
+    template: () => { download('anchor-template.csv', [HEAD, ['Example Ltd', 'FY2025', 'USD', '1', 'software:70|media:30', 'us:60|uk:40', 'BB', '', '', '', ...KEYS.map(() => '')], ['Industry codes: ' + Object.keys(E.SECTORS).join(', ') + '. Region codes: ' + Object.keys(E.REGIONS).join(', ') + '. Delete this row.']]); say('Template downloaded. Use one row per company and year, oldest first.'); }
+  };
+  const act2 = n => ACT[n]();
+  document.addEventListener('click', e => {
+    const m = e.target.closest('.menu'), t = e.target.closest('[data-act],[data-b],[data-step],[data-f],[data-s],[data-to]'); if (!m || t) closeMenus();
+    if (!e.target.closest('.side') && !e.target.closest('#menu')) drawer(false);
+    if (!t) return; const d = t.dataset;
+    if (d.act) act2(d.act); else if (d.b) open(+d.b); else if (d.step) { stepNo = +d.step; wizard(); } else if (d.f) { filter = d.f; portfolio(); } else if (d.s) { d.s.split(',').forEach((v, i) => { $('s' + (i + 1)).value = v; }); stress(); } else if (d.to) { e.preventDefault(); $(d.to).scrollIntoView(); }
+  });
   const opts = l => '<option value="">None</option>' + l.map(x => `<option>${x}</option>`).join('');
   $('cur').innerHTML = Object.keys(FX).map(k => `<option>${k}</option>`).join('');
   RK.forEach(k => { $(k).innerHTML = opts(k === 'mdy' ? E.MOODYS : E.SCALE); $(k).onchange = e => { S.list[S.sel][k] = e.target.value; go(); }; });
   $('name').oninput = e => { S.list[S.sel].name = e.target.value; later(); };
   $('fx').oninput = e => { S.list[S.sel].fx = e.target.value; later(); };
   $('cur').onchange = e => { const b = S.list[S.sel]; b.cur = e.target.value; b.fx = String(FX[b.cur]); form(); go(); };
-  $('add').onclick = () => { S.list.push(borrower({})); S.sel = S.list.length - 1; form(); go(); $('figures').scrollIntoView(); $('name').focus({ preventScroll: true }); };
-  $('addp').onclick = () => { const b = S.list[S.sel], y = /^(.*?)(\d{4})$/.exec(b.periods[b.periods.length - 1].label); b.periods.push(period(y ? y[1] + (+y[2] + 1) : `Period ${b.periods.length + 1}`)); form(); go(); };
-  $('rmp').onclick = () => { S.list[S.sel].periods.pop(); form(); go(); };
-  let gone = null;
-  $('rmb').onclick = () => { gone = [S.sel, S.list.splice(S.sel, 1)[0]]; S.sel = 0; form(); go(); $('msg').innerHTML = `Removed ${esc(gone[1].name || 'the borrower')}. <button class="link" id="undo">Undo</button>`; $('undo').onclick = () => { S.list.splice(gone[0], 0, gone[1]); S.sel = gone[0]; say(''); form(); go(); }; $('portfolio').scrollIntoView(); };
-  let before = null;
-  const swap = (list, text) => { before = S; S = { list, sel: 0 }; form(); go(); $('msg').innerHTML = `${esc(text)} <button class="link" id="undo">Undo</button>`; $('undo').onclick = () => { S = before; say(''); form(); go(); }; };
-  $('sample').onclick = () => swap(sample(), 'Loaded the sample portfolio. Your earlier list was replaced.');
-  $('export').onclick = () => download('anchor-ratings.csv', [[...HEAD, 'anchor', 'range_from', 'range_to'], ...S.list.flatMap((b, i) => b.periods.map((p, j) => { const r = R[i].per[j].r; return [b.name, p.label, b.cur, b.fx, b.inds.map(x => x.join(':')).join('|'), b.geo.map(x => x.join(':')).join('|'), b.own, b.sp, b.mdy, b.fitch, ...KEYS.map(k => { const n = num(p[k]); return n === null || Number.isNaN(n) ? p[k] : n; }), r ? r.rating : '', r ? E.label(r.low) : '', r ? E.label(r.high) : '']; }))]);
-  $('template').onclick = () => { download('anchor-template.csv', [HEAD, ['Example Ltd', 'FY2025', 'USD', '1', 'software:70|media:30', 'us:60|uk:40', 'BB', '', '', '', ...KEYS.map(() => '')]]); say(`One row per borrower and period, oldest first. Industry codes: ${Object.keys(E.SECTORS).join(', ')}. Region codes: ${Object.keys(E.REGIONS).join(', ')}.`); };
-  $('import').onclick = () => $('file').click();
-  $('file').onchange = async e => {
-    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    try { const { out, bad } = readCsv(await f.text()); swap(out, `Imported ${out.length} ${out.length === 1 ? 'borrower' : 'borrowers'} and replaced the list.${bad.length ? ` Skipped rows without a borrower name: ${bad.join(', ')}.` : ''}`); }
-    catch (x) { say('That file could not be read. It needs the column names from the empty template, starting with borrower and period.'); }
-  };
+  $('q').oninput = portfolio; $('sort').onchange = portfolio;
   $('all').onclick = () => { showAll = !showAll; detail(); };
   ['s1', 's2', 's3'].forEach(k => { $(k).oninput = stress; });
-  addEventListener('resize', () => { if (S.list[S.sel]) trend(S.list[S.sel], R[S.sel]); });
+  $('file').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { const { out, bad } = readCsv(await f.text()); swap(out, `Imported ${out.length} ${out.length === 1 ? 'company' : 'companies'}.${bad.length ? ` Skipped rows without a company name: ${bad.join(', ')}.` : ''}`); }
+    catch (x) { say('That file could not be read. Start from the empty template and keep its column names.'); }
+  };
+  addEventListener('resize', () => { if (VIEW === 'overview' && R[S.sel] && R[S.sel].last.r) trend(S.list[S.sel], R[S.sel]); });
+  addEventListener('hashchange', route);
+  $('terms').innerHTML = Object.entries(TERMS).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
 
   let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* ignore */ }
-  const good = saved && Array.isArray(saved.list) && saved.list.every(b => b && Array.isArray(b.periods) && b.periods.length && Array.isArray(b.inds) && Array.isArray(b.geo));
-  S = good ? { list: saved.list.map(borrower), sel: +saved.sel || 0 } : { list: sample(), sel: 0 };
-  if (!good) say('This is a sample portfolio of listed companies. Import a CSV file or add a borrower to use your own.');
-  accuracy(); form(); go();
+  if (saved && Array.isArray(saved.list) && saved.list.every(b => b && Array.isArray(b.periods) && b.periods.length && Array.isArray(b.inds) && b.inds.length && Array.isArray(b.geo) && b.geo.length)) S = { list: saved.list.map(borrower), sel: Math.max(0, +saved.sel || 0) };
+  accuracy(); go(); route();
 }
