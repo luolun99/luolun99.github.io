@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Borrower anchor ratings – Huan Zhang</title>
+<meta name="description" content="Estimate an anchor rating for unrated borrowers from reported figures, compare a loan portfolio on one scale and track each borrower over time.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bar"><div class="wrap"><a class="mark" href="../">HUAN ZHANG</a><nav aria-label="Page"><a href="#portfolio">Portfolio</a><a href="#borrower">Borrower</a><a href="#figures">Figures</a><a href="#method">Method</a></nav></div></div>
+
+<header class="top"><div class="wrap">
+<h1>Borrower anchor ratings</h1>
+<p>Estimate where an unrated borrower would sit on the agency scale, using a model trained on rated companies. Compare your borrowers side by side and see how each one moves over time.</p>
+</div></header>
+
+<main>
+<section id="portfolio"><div class="wrap">
+<div class="head"><h2>Portfolio</h2><div class="tools">
+<button id="add">Add borrower</button><button id="import">Import CSV</button><button id="export">Export CSV</button><button id="template">Empty template</button><button id="sample" class="link">Load sample</button>
+<input type="file" id="file" accept=".csv,text/csv" hidden aria-label="CSV file"></div></div>
+<p class="msg" id="msg" role="status"></p>
+<div class="scroll"><table class="pf"><thead id="ph"></thead><tbody id="pb"></tbody></table></div>
+<p class="key"><span><i class="k-a"></i>Anchor</span><span><i class="k-r"></i>Likely range</span><span><i class="k-o"></i>Agency average</span><span><i class="k-i"></i>Your own rating</span></p>
+</div></section>
+
+<section id="borrower"><div class="wrap">
+<div class="sum"><div class="big"><h2 id="bname"></h2><b id="rating">–</b><p id="under"></p></div>
+<div><h3>Anchor over time</h3><svg id="trend" role="img"></svg></div></div>
+<ul class="flags" id="flags"></ul>
+
+<div id="detail">
+<h3>What drives the anchor</h3>
+<p class="lead" id="drivelead"></p>
+<div class="scroll"><table><thead id="dh"></thead><tbody id="db"></tbody></table></div>
+
+<div class="two">
+<div><h3>Against other ratings</h3><div id="gap"></div></div>
+<div><h3>Stress test</h3>
+<div class="stress">
+<div><label for="s1">EBITDA falls by <output id="o1">0%</output></label><input type="range" id="s1" min="0" max="60" step="5" value="0"></div>
+<div><label for="s2">Debt rises by <output id="o2">0%</output></label><input type="range" id="s2" min="0" max="100" step="5" value="0"></div>
+<div><label for="s3">Interest cost rises by <output id="o3">0%</output></label><input type="range" id="s3" min="0" max="100" step="5" value="0"></div>
+</div>
+<p class="sres" id="sres"></p>
+<div id="levers"></div>
+<p class="hint">A fall in EBITDA lowers operating cash flow by the same amount. New debt pays the current average rate and is assumed to be spent. The model learned from differences between companies, so it probably understates how far a rating would fall after a sudden shock.</p>
+</div></div>
+
+<h3>Rated companies with similar figures</h3>
+<p class="lead" id="peert"></p>
+<div class="scroll"><table><thead><tr><th>Company</th><th class="num">S&amp;P</th><th class="num">Moody’s</th><th class="num">Fitch</th><th class="num">Anchor</th><th class="num">Revenue, $bn</th><th class="num">EBITDA margin</th><th class="num">Net debt / EBITDA</th><th class="num">Interest cover</th><th class="num">Free cash flow / debt</th></tr></thead><tbody id="pt"></tbody></table></div>
+<button class="link" id="all" aria-pressed="false">Show all rated companies</button>
+</div>
+</div></section>
+
+<section id="figures"><div class="wrap">
+<div class="head"><h2 id="fh">Figures</h2><div class="tools"><button id="addp">Add period</button><button id="rmp">Remove latest period</button><button id="rmb">Remove borrower</button></div></div>
+<p class="lead">Money in millions of the chosen currency, 12 months per period, oldest first. Leave out one-off impairments from EBITDA.</p>
+<div class="cols">
+<fieldset><legend>Borrower</legend>
+<div class="f wide"><label for="name">Name</label><input id="name" autocomplete="off"></div>
+<div class="f wide"><label for="cur">Currency</label><select id="cur"></select></div>
+<div class="f wide" id="fxrow"><label for="fx">US dollars per 1 unit</label><input id="fx" inputmode="decimal"></div>
+<p class="hint" id="fxhint">Only affects size. Check the rate against a current source.</p>
+</fieldset>
+<fieldset><legend>Ratings to compare, optional</legend>
+<div class="f wide"><label for="own">Your own rating</label><select id="own"></select></div>
+<div class="f wide"><label for="sp">S&amp;P</label><select id="sp"></select></div>
+<div class="f wide"><label for="mdy">Moody’s</label><select id="mdy"></select></div>
+<div class="f wide"><label for="fitch">Fitch</label><select id="fitch"></select></div>
+</fieldset>
+<div><fieldset><legend>Revenue by industry, %</legend><div id="indsplit"></div></fieldset>
+<fieldset style="margin-top:22px"><legend>Revenue by region, %</legend><div id="geosplit"></div><p class="hint">Region is used to pick similar companies. It does not move the anchor, because the training companies all report in the United States.</p></fieldset></div>
+</div>
+<div class="scroll"><table class="grid"><thead id="gh"></thead><tbody id="gb"></tbody></table></div>
+</div></section>
+
+<section id="method"><div class="wrap">
+<h2>How far to trust it</h2>
+<div class="two"><div><svg id="sc" viewBox="0 0 560 430" role="img" aria-label="Anchor against average agency rating for current companies. The same figures are in the table of rated companies."></svg></div>
+<div><p id="acc"></p><div class="scroll"><table><thead><tr><th>Anchor</th><th class="num">Yearly accounts</th><th class="num">Average miss, notches</th><th class="num">Within two notches</th></tr></thead><tbody id="bandt"></tbody></table></div><p class="hint" id="bandn"></p></div></div>
+<div class="text">
+<h3>The method</h3>
+<p>There is no scorecard. The model learned how reported figures relate to agency ratings from <span id="ntrain"></span>. It blends gradient-boosted decision trees (60%) with a constrained linear model (40%) that keeps responding when debt or earnings move outside the usual range. In the linear part every financial ratio must keep a minimum effect, so that no ratio is ignored.</p>
+<p>We imposed two rules. Greater size, margins, cover, cash flow or cash can never lower the anchor, and higher leverage can never raise it. And if interest cover is below 1.5x the anchor is held at B or lower, the median rating of companies in that position.</p>
+<p>The effect of each driver is its Shapley value: the average change in the anchor, in notches, when that driver moves from the median rated company to this borrower. The effects add up exactly to the anchor, before the interest cover rule.</p>
+<h3>Where it is weak</h3>
+<ul>
+<li>It pulls towards the middle. Very strong companies come out too low and companies in distress too high. If the anchor is B or lower, the true standing may well be weaker.</li>
+<li>It sees figures only. Sponsor ownership, covenants, security, near-term maturities, forecasts and group support are not in it.</li>
+<li>Size carries the largest weight. Dividends were left out on purpose: they predict ratings well, but a borrower should not look safer because it pays more out.</li>
+<li>Agency ratings used for training date from 2010 to 2016. Sizes are adjusted for US inflation since then.</li>
+<li>The training companies file accounts in the United States and most have revenue above $500 million. Smaller or non-US borrowers are an extrapolation.</li>
+<li>It estimates the credit standing of the company, not the recovery on a particular loan. Banks, insurers and real estate need other methods.</li>
+</ul>
+<h3>Sources</h3>
+<ul>
+<li>Training ratings: a public research data set of S&amp;P, Moody’s and Fitch corporate ratings, 2010 to 2016. Training figures: company filings through the <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces">SEC’s XBRL data service</a>.</li>
+<li>Current companies: SEC filings and <a href="https://stockanalysis.com/">Stock Analysis</a>. Ratings come from public announcements and the Illinois State Treasurer’s approved issuer list of January 2026, matched to the accounts where possible. Some have changed since.</li>
+</ul>
+</div>
+</div></section>
+</main>
+<footer><div class="wrap">Indicative estimates for information only. These are not credit ratings or investment advice, and this tool is not affiliated with or endorsed by S&amp;P Global Ratings, Moody’s or Fitch Ratings. Figures you enter stay in your browser.</div></footer>
+<div id="tip" role="tooltip"></div>
+<script src="model.js"></script><script src="data.js"></script><script src="engine.js"></script><script src="app.js"></script>
+</body></html>
