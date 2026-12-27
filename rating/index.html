@@ -63,7 +63,7 @@
 <!-- one borrower -->
 <div id="bhead" class="bhead">
   <div class="head"><div><h1 id="bname"></h1><p id="bmeta"></p></div><div class="tools"><button data-act="figures">Edit figures</button><details class="menu"><summary>More</summary><div><button data-act="addp">Add a period</button><button data-act="copy">Copy summary</button><button data-act="rmb">Remove borrower</button></div></details></div></div>
-  <nav class="tabs" aria-label="Borrower"><a href="#overview">Overview</a><a href="#drivers">What drives it</a><a href="#similar">Similar companies</a><a href="#stress">Stress test</a><a href="#figures">Figures</a></nav>
+  <nav class="tabs" aria-label="Borrower"><a href="#overview">Overview</a><a href="#drivers">What drives it</a><a href="#agency">S&amp;P method</a><a href="#similar">Similar companies</a><a href="#stress">Stress test</a><a href="#figures">Figures</a></nav>
 </div>
 
 <section data-view="overview">
@@ -81,6 +81,15 @@
 <section data-view="drivers">
   <h2>What drives the anchor</h2><p class="lead" id="drivelead"></p>
   <div class="scroll"><table><thead id="dh"></thead><tbody id="db"></tbody></table></div>
+</section>
+
+<section data-view="agency">
+  <h2>What would S&amp;P’s published method give?</h2>
+  <p class="lead">A cross-check that does not change the anchor. The financial side is calculated from your figures. The business side is a judgement, so pick the profile you think fits.</p>
+  <div class="pickers"><div><label for="biz">Business risk profile</label><select id="biz"></select></div><div><label for="vol">Volatility table</label><select id="vol"><option value="standard">Standard, most industries</option><option value="medial">Medial, stable industries</option><option value="low">Low, such as regulated utilities</option></select></div></div>
+  <div class="trio" id="spsum" aria-live="polite"></div><p class="lead" id="sptext"></p>
+  <div class="two"><div><h2>Result for each business profile</h2><div class="scroll"><table><thead><tr><th>Business risk</th><th>Financial risk</th><th class="num">S&amp;P-style<br>anchor</th></tr></thead><tbody id="sprows"></tbody></table></div></div><div><h2>Financial risk, calculated</h2><div id="spfin"></div></div></div>
+  <p class="hint">Our simplified reading of S&amp;P’s <a href="https://www.maalot.co.il/Publications/MT20240214173645.PDF">Corporate Methodology</a>, January 2024. It uses one year of figures, where S&amp;P weighs several years and forecasts, and leaves out S&amp;P’s further adjustments. Cash is deducted from debt except for weak and vulnerable businesses. Where the two ratios disagree by one category, the weaker one counts. Not an S&amp;P product or rating.</p>
 </section>
 
 <section data-view="similar">
@@ -132,18 +141,18 @@
   <ul>
   <li>It pulls towards the middle. Very strong companies come out too low and companies in distress too high. If the anchor is B or lower, the true standing may well be weaker.</li>
   <li>It sees figures only. Sponsor ownership, covenants, security, near-term maturities, forecasts and group support are not in it.</li>
-  <li>Agency ratings used for training date from 2010 to 2016. Sizes are adjusted for US inflation since then.</li>
+  <li>Agency ratings used for training end in 2016. Sizes are adjusted for US inflation since then.</li>
   <li>The training companies file accounts in the United States and most have revenue above $500 million. Smaller or non-US borrowers are an extrapolation.</li>
   <li>It estimates the credit standing of the company, not the recovery on a particular loan. Banks, insurers and real estate need other methods.</li>
   </ul>
   <h2 id="g-how">The method</h2>
-  <p>There is no scorecard. The model learned how reported figures relate to agency ratings from <span id="ntrain"></span>. It blends gradient-boosted decision trees (60%) with a constrained linear model (40%) that keeps responding when debt or earnings move outside the usual range. In the linear part every financial ratio must keep a minimum effect, so that no ratio is ignored.</p>
+  <p>The anchor does not come from a scorecard. The model learned how reported figures relate to agency ratings from <span id="ntrain"></span>. It blends gradient-boosted decision trees (60%) with a constrained linear model (40%) that keeps responding when debt or earnings move outside the usual range. In the linear part every financial ratio must keep a minimum effect, so that no ratio is ignored.</p>
   <p>We imposed two rules. Stronger margins, cover, cash flow or equity can never lower the anchor, and higher leverage can never raise it. And if interest cover is below 1.5x the anchor is held at B or lower, the median rating of companies in that position.</p>
   <p>The effect of each driver is its Shapley value: the average change in the anchor, in notches, when that driver moves from the median rated company to this borrower. The effects add up exactly to the anchor, before the interest cover rule. Dividends were left out on purpose: they predict ratings well, but a borrower should not look safer because it pays more out.</p>
   <h2 id="g-terms">Terms</h2><dl id="terms"></dl>
   <h2>Sources</h2>
   <ul>
-  <li>Training ratings: a public research data set of S&amp;P, Moody’s and Fitch corporate ratings, 2010 to 2016. Training figures: company filings through the <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces">SEC’s XBRL data service</a>.</li>
+  <li>Training ratings: S&amp;P ratings from <a href="https://data.mendeley.com/datasets/9fp8w335xf">Data for: Utilizing Historical Data for Corporate Credit Rating Assessment</a> by Mingfu Wang and Hyejin Ku, used under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> and matched by us to SEC accounts, and a public research data set of S&amp;P, Moody’s and Fitch ratings, both up to 2016. Training figures: company filings through the <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces">SEC’s XBRL data service</a>.</li>
   <li>Current companies: SEC filings and <a href="https://stockanalysis.com/">Stock Analysis</a>. Ratings come from public announcements and the Illinois State Treasurer’s approved issuer list of January 2026, matched to the accounts where possible. Some have changed since.</li>
   </ul></div>
 </section>

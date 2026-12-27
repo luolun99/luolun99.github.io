@@ -126,8 +126,25 @@
     return null;
   }
 
+  /* S&P-style calculation from the published Corporate Methodology (January 2024), simplified.
+     The financial profile comes from the figures. The business profile is a judgement. */
+  const SP = {
+    biz: ['Excellent', 'Strong', 'Satisfactory', 'Fair', 'Weak', 'Vulnerable'], fin: ['Minimal', 'Modest', 'Intermediate', 'Significant', 'Aggressive', 'Highly leveraged'],
+    grid: ['AAA/AA+ AA A+/A A- BBB BBB-/BB+', 'AA/AA- A+/A A-/BBB+ BBB BB+ BB', 'A/A- BBB+ BBB/BBB- BBB-/BB+ BB B+', 'BBB/BBB- BBB- BB+ BB BB- B', 'BB+ BB+ BB BB- B+ B/B-', 'BB- BB- BB-/B+ B+ B B-'].map(r => r.split(' ')),
+    // lower bounds for FFO / debt in %, upper bounds for debt / EBITDA
+    table: { standard: [[60, 45, 30, 20, 12], [1.5, 2, 3, 4, 5]], medial: [[50, 35, 23, 13, 9], [1.75, 2.5, 3.5, 4.5, 5.5]], low: [[35, 23, 13, 9, 6], [2, 3, 4, 5, 6]] }
+  };
+  function spView(co, vol) {
+    const m = measures(co), [F, D] = SP.table[vol], cat = (v, t, up) => { const i = t.findIndex(x => up ? v >= x : v < x); return i < 0 ? 6 : i + 1; };
+    return SP.biz.map((name, i) => {
+      const debt = Math.max(0, i < 4 ? m.net : m.debt), ffo = debt > 0 ? 100 * m.ffo / debt : m.ffo > 0 ? Infinity : -Infinity, lev = m.ebitda > 0 ? debt / m.ebitda : Infinity;
+      const a = cat(ffo, F, true), b = cat(lev, D, false), fin = Math.ceil((a + b) / 2), cell = SP.grid[i][fin - 1];
+      return { name, ffo, lev, a, b, fin, cell, score: average(cell.split('/')) };
+    });
+  }
+
   /* Share of companies in the test whose agency rating was at least this far from the anchor. */
   function gapShare(g) { const q = M.gapQ, a = Math.abs(g); let i = 0; while (i < 20 && q[i + 1] <= a) i++; const t = i >= 20 ? 1 : (i + (a - q[i]) / ((q[i + 1] - q[i]) || 1)) / 20; return clamp(1 - t, 0, 1); }
 
-  root.Engine = { SCALE, MOODYS, SECTORS, REGIONS, DRIVERS, label, toNum, average, measures, run, vector, predict, rate, explain, nearest, scenario, lever, gapShare };
+  root.Engine = { SCALE, MOODYS, SECTORS, REGIONS, DRIVERS, label, toNum, average, measures, run, vector, predict, rate, explain, nearest, scenario, lever, gapShare, SP, spView };
 })(typeof window !== 'undefined' ? window : globalThis);

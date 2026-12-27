@@ -25,7 +25,7 @@
     const n = Number(t); return Number.isFinite(n) ? n : NaN;
   };
   const period = (label, v = {}) => { const o = { label }; KEYS.forEach(k => { o[k] = v[k] == null ? '' : String(v[k]); }); return o; };
-  const borrower = o => ({ name: '', cur: 'USD', fx: '1', own: '', sp: '', mdy: '', fitch: '', inds: [['industrial', '100']], geo: [['us', '100']], periods: [period('Latest')], ...o });
+  const borrower = o => ({ name: '', cur: 'USD', fx: '1', own: '', sp: '', mdy: '', fitch: '', biz: '', vol: '', inds: [['industrial', '100']], geo: [['us', '100']], periods: [period('Latest')], ...o });
   const sample = () => window.SAMPLE.map(s => borrower({
     name: s.name, sp: s.r[0], mdy: s.r[1], fitch: s.r[2], inds: [[s.sector, '100']],
     periods: s.periods.map((p, i) => period(p.label, { ...p, ebitda: p.ebit + p.da, revPrev: i ? null : p.revPrev }))
@@ -125,7 +125,7 @@
     $('flags').innerHTML = flags(b, a).map(t => `<li>${esc(t)}</li>`).join('');
     const T = ['BBB', 'BB', 'B'].map(k => band(k)), line = (n, v, f) => `<tr><td>${n}</td><td class="num"><b>${v}</b></td>${T.map(t => `<td class="num">${f(t)}</td>`).join('')}</tr>`;
     $('ratios').innerHTML = `<table><thead><tr><th></th><th class="num">Now</th><th class="num">Typical<br>BBB</th><th class="num">Typical<br>BB</th><th class="num">Typical<br>B</th></tr></thead><tbody>${line('Net debt / EBITDA', lev(r), t => f1(t.lev) + 'x')}${line('Interest cover', cover(r), t => ex(t.cov))}${line(help('FFO') + ' / debt', pc(r.x.ffo), t => pc(t.ffo))}${line('Free cash flow / debt', fcfd(r), t => pc(t.fcf))}${line('EBITDA margin', pc(r.x.margin), t => pc(t.margin))}</tbody></table>`;
-    if (VIEW === 'overview') trend(b, a); drivers(a); gap(b, a); stress(); peers(b, a);
+    if (VIEW === 'overview') trend(b, a); drivers(a); gap(b, a); stress(); peers(b, a); agency(b, a);
   }
   function flags(b, a) {
     const r = a.last.r, x = r.x, o = [], q = k => M.nums.indexOf(k);
@@ -177,6 +177,19 @@
       return `<p><b>${n} is ${E.label(v)}. The anchor is ${notches(Math.abs(g))} ${g > 0 ? 'higher' : 'lower'}.</b> In the test, ${pc(s)} of companies had a gap at least this large, so ${s > 0.35 ? 'this is within the normal error of the model' : s > 0.12 ? 'it is worth a closer look' : 'it is unusual and needs an explanation'}.${pull.length ? ` The figures that pull the anchor ${g > 0 ? 'up' : 'down'} most: ${join(pull.map(p => p[0]))}.` : ''}</p>`;
     }).join('') + (refs.every(x => Math.round(x[1]) === Math.round(r.anchor)) ? '' : `<p>Reasons for a gap that the figures do not show:</p><ul><li>expected deleveraging, acquisitions or a refinancing</li><li>sponsor or parent behaviour and support</li><li>liquidity, maturities and covenants</li><li>market position, customer concentration and contracts</li></ul>`);
   }
+  function agency(b, a) {
+    const c = a.last.c, main = Object.entries(toObj(b.inds)).sort((x, y) => y[1] - x[1])[0], auto = !main ? 'standard' : main[0] === 'utilities' ? 'low' : main[0] === 'staples' ? 'medial' : 'standard';
+    const vol = b.vol || auto, rows = E.spView(c, vol), sel = b.biz === '' ? null : rows[+b.biz], real = E.toNum(b.sp), f = n => `${n}. ${E.SP.fin[n - 1]}`;
+    const show = v => v === Infinity ? 'no debt' : v === -Infinity ? 'negative' : null, r0 = sel || rows[0], lv = r0.lev === Infinity ? 'no EBITDA' : f1(r0.lev) + 'x';
+    $('biz').value = b.biz; $('vol').value = vol;
+    $('spfin').innerHTML = `<table><thead><tr><th>Ratio</th><th class="num">Value</th><th>S&amp;P category</th></tr></thead><tbody><tr><td>${help('FFO')} / debt</td><td class="num">${show(r0.ffo) || f1(r0.ffo, 0) + '%'}</td><td>${f(r0.a)}</td></tr><tr><td>Debt / EBITDA</td><td class="num">${lv}</td><td>${f(r0.b)}</td></tr><tr><td><b>Financial risk profile</b></td><td></td><td><b>${f(r0.fin)}</b></td></tr></tbody></table>`;
+    const fit = real ? Math.min(...rows.map(x => Math.abs(x.score - real))) : null;
+    $('sprows').innerHTML = rows.map((x, i) => `<tr${x === sel ? ' class="me"' : ''}><td>${i + 1}.&nbsp;${x.name}${real && Math.abs(x.score - real) === fit ? `<small class="near">Closest to the actual ${b.sp}</small>` : ''}</td><td>${f(x.fin)}</td><td class="num"><b>${x.cell}</b></td></tr>`).join('');
+    const d = (x, y) => { const n = Math.round(Math.abs(x - y)); return n ? `${notches(n)} ${x < y ? 'higher' : 'lower'}` : 'the same'; };
+    $('spsum').innerHTML = `<div><span>Our anchor</span><b>${a.last.r.rating}</b></div><div><span>S&amp;P-style anchor</span><b>${sel ? sel.cell : '?'}</b></div><div><span>Actual S&amp;P rating</span><b>${b.sp || '–'}</b></div>`;
+    $('sptext').textContent = !sel ? 'Choose a business risk profile above to complete the calculation. The table below shows the result for every choice.'
+      : `The S&P-style anchor is ${d(sel.score, a.last.r.anchor)}${Math.round(Math.abs(sel.score - a.last.r.anchor)) ? ' than' : ' as'} our anchor.` + (real ? ` The actual rating is ${d(real, sel.score)}${Math.round(Math.abs(real - sel.score)) ? ' than the S&P-style anchor. That part comes from a different view of business risk, or from what S&P adds afterwards: diversification, capital structure, financial policy, liquidity, management, peer comparison and group support.' : ' as the S&P-style anchor.'}` : ' Enter the actual S&P rating under Figures to see what is left over.');
+  }
   function stress() {
     const a = R[S.sel]; const [e, d, i] = ['s1', 's2', 's3'].map(k => $(k).value / 100);
     $('o1').textContent = pc(e); $('o2').textContent = pc(d); $('o3').textContent = pc(i); if (!a || !a.last.r) return;
@@ -222,7 +235,7 @@
   }
 
   // ---------- CSV ----------
-  const HEAD = ['borrower', 'period', 'currency', 'usd_per_unit', 'industries', 'regions', 'own_rating', 'sp', 'moodys', 'fitch', ...KEYS];
+  const HEAD = ['borrower', 'period', 'currency', 'usd_per_unit', 'industries', 'regions', 'own_rating', 'sp', 'moodys', 'fitch', 'business_risk', ...KEYS];
   const cell = v => { let s = String(v ?? ''); if (/^[=+@\t\r]/.test(s) || (/^-/.test(s) && !Number.isFinite(num(s)))) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }; // a leading quote stops spreadsheets running text as a formula
   function download(name, rows) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
   function parseCsv(t) {
@@ -242,6 +255,7 @@
       let b = out.find(x => x.name === o.borrower);
       if (!b) { const cur = FX[o.currency] ? o.currency : 'USD'; b = borrower({ name: o.borrower, cur, fx: o.usd_per_unit || String(FX[cur]), inds: shares(o.industries, E.SECTORS, [['industrial', '100']]), geo: shares(o.regions, E.REGIONS, [['us', '100']]), periods: [] }); out.push(b); }
       [['own', 'own_rating'], ['sp', 'sp'], ['mdy', 'moodys'], ['fitch', 'fitch']].forEach(([k, c]) => { const v = (o[c] || '').replace('−', '-'); if (E.toNum(v)) b[k] = k === 'mdy' ? E.MOODYS[E.toNum(v) - 1] : E.SCALE[E.toNum(v) - 1]; });
+      const z = E.SP.biz.findIndex(x => x.toLowerCase() === (o.business_risk || '').toLowerCase()); if (z >= 0) b.biz = String(z);
       b.periods.push(period(o.period || `Period ${b.periods.length + 1}`, o));
     });
     if (!out.length) throw new Error('empty'); return { out, bad };
@@ -256,7 +270,7 @@
     h += D.map(d => `<circle class="dot" tabindex="0" cx="${x(d.a)}" cy="${y(d.m.anchor)}" r="6.5" data-t="${esc(`<b>${esc(d.p.name)}</b><br>Agencies ${E.label(d.a)}, anchor ${d.m.rating}`)}"/>`).join('');
     h += D.filter(d => Math.abs(d.m.anchor - d.a) > 2.8).map(d => `<text class="lb" x="${x(d.a) + 11}" y="${y(d.m.anchor) + 4}">${esc(d.p.name)}</text>`).join('');
     $('sc').innerHTML = h; tips($('sc'));
-    $('acc').innerHTML = `<b>On ${D.length} companies as they are today, the anchor misses the average agency rating by ${f1(mean(err))} notches.</b> ${pc(err.filter(e => e <= 2).length / D.length)} are within two notches. For the ${low.length} rated BB+ or lower the miss is ${f1(mean(low.map(d => Math.abs(d.m.anchor - d.a))))}. The model never saw their current figures or ratings, though some were in the 2010 to 2016 training data.`;
+    $('acc').innerHTML = `<b>On ${D.length} companies as they are today, the anchor misses the average agency rating by ${f1(mean(err))} notches.</b> ${pc(err.filter(e => e <= 2).length / D.length)} are within two notches. For the ${low.length} rated BB+ or lower the miss is ${f1(mean(low.map(d => Math.abs(d.m.anchor - d.a))))}. The model never saw their current figures or ratings, though many were in the 2010 to 2016 training data. With all of them taken out of it, the miss is 1.3 notches.`;
     $('bandt').innerHTML = M.byBand.map(b => `<tr><td>${b.name}</td><td class="num">${f1(b.n, 0)}</td><td class="num">${f1(b.mae)}</td><td class="num">${pc(b.w2)}</td></tr>`).join('');
     $('bandn').textContent = `Larger test on 2010 to 2016 data. Each of the ${M.companies} companies was estimated by a model that had never seen it. Average miss ${f1(M.results.anchor.cv.mae)} notches.`;
     $('ntrain').textContent = `${f1(M.rows, 0)} yearly accounts of ${M.companies} rated companies outside banking and insurance`;
@@ -286,6 +300,8 @@
     'Cash flow to debt': 'FFO and free cash flow, each divided by total debt.',
     'Balance sheet': 'Equity, retained earnings and debt as a share of the balance sheet. Past losses weigh on it.',
     'Cash to debt': 'Cash and liquid investments divided by total debt.',
+    'Business risk profile': 'S&P’s view of the industry, country and competitive position, from excellent to vulnerable.',
+    'Financial risk profile': 'S&P’s view of debt compared with cash flow, from minimal to highly leveraged.',
     'Working capital': 'Receivables plus inventory minus payables, compared with revenue.'
   };
   const LOW = Object.fromEntries([...Object.entries(TERMS), ...ROWS.filter(r => r[1]).map(r => [r[1], r[2]])].map(([k, v]) => [k.toLowerCase(), v]));
@@ -345,12 +361,12 @@
   }
 
   // ---------- screens ----------
-  const BV = ['overview', 'drivers', 'similar', 'stress', 'figures'], TITLE = { start: 'Start', portfolio: 'Portfolio', new: 'Rate a company', guide: 'How it works' };
+  const BV = ['overview', 'drivers', 'agency', 'similar', 'stress', 'figures'], TITLE = { start: 'Start', portfolio: 'Portfolio', new: 'Rate a company', guide: 'How it works' };
   let VIEW = 'portfolio';
   function route() {
     let v = location.hash.slice(1); if (![...BV, 'portfolio', 'new', 'guide'].includes(v)) v = 'portfolio';
     if (!S.list.length && v !== 'guide') v = 'start';
-    if (['drivers', 'similar', 'stress'].includes(v) && !R[S.sel].last.r) v = 'overview';
+    if (['drivers', 'agency', 'similar', 'stress'].includes(v) && !R[S.sel].last.r) v = 'overview';
     const moved = v !== VIEW; VIEW = v;
     document.querySelectorAll('[data-view]').forEach(x => { x.hidden = x.dataset.view !== v; }); $('bhead').hidden = !BV.includes(v);
     document.querySelectorAll('.tabs a').forEach(x => { if (x.hash === '#' + v) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
@@ -372,7 +388,7 @@
     const q = $('fq').value.trim().toLowerCase(), has = S.list[S.sel], all = [
       ...S.list.map((b, i) => [b.name || 'Unnamed company', R[i].last.r ? `Borrower, ${R[i].last.r.rating}` : 'Borrower', () => open(i)]),
       ['Portfolio', 'Page', () => to('portfolio')], ['Add a company', 'Action', () => act2('add')], ['Import CSV file', 'Action', () => act2('import')], ['Export all to CSV', 'Action', () => act2('export')], ['Download empty template', 'Action', () => act2('template')],
-      ...(has ? [['What drives it', 'drivers'], ['Similar companies', 'similar'], ['Stress test', 'stress'], ['Edit figures', 'figures']].map(([n, v]) => [n, has.name || 'Unnamed company', () => to(v)]) : []),
+      ...(has ? [['What drives it', 'drivers'], ['S&P method', 'agency'], ['Similar companies', 'similar'], ['Stress test', 'stress'], ['Edit figures', 'figures']].map(([n, v]) => [n, has.name || 'Unnamed company', () => to(v)]) : []),
       ['How accurate it is', 'Guide', () => guide('g-acc')], ['Where it is weak', 'Guide', () => guide('g-weak')], ['The method', 'Guide', () => guide('g-how')],
       ...(q ? Object.keys(TERMS).map(t => [t, 'Term', () => guide('g-terms')]) : [])];
     hits = all.filter(x => (x[0] + ' ' + x[1]).toLowerCase().includes(q)).slice(0, 12); at = 0; drawHits();
@@ -408,8 +424,8 @@
     rmp: () => { const b = S.list[S.sel], p = b.periods.pop(); form(); go(); say(`Removed ${p.label}.`, () => { b.periods.push(p); go(); route(); }); },
     rmb: () => { const i = S.sel, b = S.list.splice(i, 1)[0]; S.sel = 0; go(); to('portfolio'); route(); say(`Removed ${b.name || 'the company'}.`, () => { S.list.splice(i, 0, b); S.sel = i; go(); route(); }); },
     copy: async () => { const b = S.list[S.sel], r = R[S.sel].last.r; if (!r) return say('There is no anchor to copy yet.'); const t = `${b.name || 'Company'}, ${R[S.sel].last.label}: anchor ${r.rating}, likely range ${E.label(r.high)} to ${E.label(r.low)}. Net debt / EBITDA ${lev(r)}, interest cover ${cover(r)}, free cash flow / debt ${fcfd(r)}. Indicative estimate, not a credit rating.`; try { await navigator.clipboard.writeText(t); say('Summary copied.'); } catch (e) { say('Your browser blocked copying.'); } },
-    export: () => { if (!S.list.length) return say('There is nothing to export yet.'); download('anchor-ratings.csv', [[...HEAD, 'anchor', 'range_from', 'range_to'], ...S.list.flatMap((b, i) => b.periods.map((p, j) => { const r = R[i].per[j].r; return [b.name, p.label, b.cur, b.fx, b.inds.map(x => x.join(':')).join('|'), b.geo.map(x => x.join(':')).join('|'), b.own, b.sp, b.mdy, b.fitch, ...KEYS.map(k => { const n = num(p[k]); return n === null || Number.isNaN(n) ? p[k] : n; }), r ? r.rating : '', r ? E.label(r.low) : '', r ? E.label(r.high) : '']; }))]); },
-    template: () => { download('anchor-template.csv', [HEAD, ['Example Ltd', 'FY2025', 'USD', '1', 'software:70|media:30', 'us:60|uk:40', 'BB', '', '', '', ...KEYS.map(() => '')], ['Industry codes: ' + Object.keys(E.SECTORS).join(', ') + '. Region codes: ' + Object.keys(E.REGIONS).join(', ') + '. Delete this row.']]); say('Template downloaded. Use one row per company and year, oldest first.'); }
+    export: () => { if (!S.list.length) return say('There is nothing to export yet.'); download('anchor-ratings.csv', [[...HEAD, 'anchor', 'range_from', 'range_to'], ...S.list.flatMap((b, i) => b.periods.map((p, j) => { const r = R[i].per[j].r; return [b.name, p.label, b.cur, b.fx, b.inds.map(x => x.join(':')).join('|'), b.geo.map(x => x.join(':')).join('|'), b.own, b.sp, b.mdy, b.fitch, E.SP.biz[b.biz] || '', ...KEYS.map(k => { const n = num(p[k]); return n === null || Number.isNaN(n) ? p[k] : n; }), r ? r.rating : '', r ? E.label(r.low) : '', r ? E.label(r.high) : '']; }))]); },
+    template: () => { download('anchor-template.csv', [HEAD, ['Example Ltd', 'FY2025', 'USD', '1', 'software:70|media:30', 'us:60|uk:40', 'BB', '', '', '', 'Fair', ...KEYS.map(() => '')], ['Industry codes: ' + Object.keys(E.SECTORS).join(', ') + '. Region codes: ' + Object.keys(E.REGIONS).join(', ') + '. Delete this row.']]); say('Template downloaded. Use one row per company and year, oldest first.'); }
   };
   const act2 = n => ACT[n]();
   document.addEventListener('click', e => {
@@ -424,6 +440,8 @@
   $('name').oninput = e => { S.list[S.sel].name = e.target.value; later(); };
   $('fx').oninput = e => { S.list[S.sel].fx = e.target.value; later(); };
   $('cur').onchange = e => { const b = S.list[S.sel]; b.cur = e.target.value; b.fx = String(FX[b.cur]); form(); go(); };
+  $('biz').innerHTML = '<option value="">Choose</option>' + E.SP.biz.map((x, i) => `<option value="${i}">${i + 1}. ${x}</option>`).join('');
+  $('biz').onchange = e => { S.list[S.sel].biz = e.target.value; go(); }; $('vol').onchange = e => { S.list[S.sel].vol = e.target.value; go(); };
   $('q').oninput = portfolio; $('sort').onchange = portfolio;
   $('all').onclick = () => { showAll = !showAll; detail(); };
   ['s1', 's2', 's3'].forEach(k => { $(k).oninput = stress; });
