@@ -3,165 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Anchor – credit ratings for unrated borrowers</title>
-<meta name="description" content="Estimate an anchor credit rating for a company without one, from the figures in its accounts. Compare borrowers, follow them over time and test them under stress.">
+<title>Anchor – what rating do the accounts point to?</title>
+<meta name="description" content="Estimated credit ratings of 50 listed companies, based only on their annual accounts, next to their actual agency ratings.">
+<link rel="stylesheet" href="../market/style.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap"><a href="../">Huan Zhang</a></div></header>
+<main class="wrap">
+<h1>What rating do the accounts point to?</h1>
+<p class="lead" id="lead"></p>
 
-<aside class="side" id="side">
-  <a class="logo" href="#portfolio"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="12" width="24" height="4" fill="#51698c"/><circle cx="17" cy="14" r="6" fill="#c9a45c"/></svg>Anchor</a>
-  <button class="find" data-act="find"><span>Find anything</span><kbd>Ctrl K</kbd></button>
-  <nav aria-label="Main">
-    <a href="#portfolio" data-nav="portfolio">Portfolio</a>
-    <a href="#guide" data-nav="guide">How it works</a>
-  </nav>
-  <div class="sidehead"><h2>Borrowers</h2><button data-act="add" aria-label="Add a company">Add</button></div>
-  <ul id="sidelist"></ul>
-  <p class="sidefoot"><a href="../">Huan Zhang</a><br>Your figures stay in this browser.</p>
-</aside>
+<section aria-labelledby="h1a"><h2 id="h1a">Results</h2>
+<div class="filters"><div><label for="q">Company</label><input id="q" type="search" placeholder="Type a name"></div>
+<div><label for="sec">Industry</label><select id="sec"></select></div>
+<div><label for="sort">Sort by</label><select id="sort"><option value="n">Name</option><option value="e">Strongest estimate</option><option value="w">Weakest estimate</option><option value="g">Biggest gap to agencies</option></select></div></div>
+<p class="key"><span><i class="k1"></i>Estimate</span><span><i class="k2"></i>Likely range</span><span><i class="k3"></i>Agency average</span></p>
+<div id="list"></div>
+<p class="note" id="count" aria-live="polite"></p></section>
 
-<div class="page">
-<header class="mbar"><button data-act="menu" id="menu" aria-expanded="false" aria-controls="side">Menu</button><b id="mtitle">Portfolio</b><button data-act="find">Find</button></header>
-<p class="toast" id="msg" role="status"></p>
+<section aria-labelledby="h2a"><h2 id="h2a">How good is it?</h2><ul id="test"></ul></section>
 
-<main id="main" tabindex="-1">
-
-<!-- first visit -->
-<section data-view="start">
-  <h1>What rating would this company get?</h1>
-  <p class="intro">Enter figures from a company’s annual accounts and see where it would sit on the S&amp;P, Moody’s and Fitch scale. No agency rating needed.</p>
-  <div class="ways">
-    <button data-act="add"><b>Rate a company</b><span>Answer four short steps. Have the latest annual accounts at hand.</span></button>
-    <button data-act="sample"><b>Look at an example</b><span>Open six listed companies with four years of figures each.</span></button>
-    <button data-act="import"><b>Import a list</b><span>Upload a CSV file with many borrowers at once.</span></button>
-  </div>
-  <button class="link" data-act="template">Download an empty CSV template</button>
-</section>
-
-<!-- portfolio -->
-<section data-view="portfolio">
-  <div class="head"><div><h1>Portfolio</h1><p id="pfsum"></p></div>
-    <div class="tools"><button class="main" data-act="add">Add a company</button>
-      <details class="menu"><summary>Import and export</summary><div><button data-act="import">Import CSV file</button><button data-act="export">Export all to CSV</button><button data-act="template">Download empty template</button><button data-act="sample">Load the example portfolio</button></div></details></div></div>
-  <div class="filter"><input id="q" type="search" placeholder="Filter by name" aria-label="Filter borrowers by name">
-    <div class="seg" id="seg" role="group" aria-label="Show"><button data-f="all">All</button><button data-f="down">Weakened</button><button data-f="gap">Differs from other rating</button></div>
-    <label for="sort">Sort by</label><select id="sort"><option value="none">Order added</option><option value="weak">Weakest first</option><option value="strong">Strongest first</option><option value="change">Biggest fall first</option><option value="room">Least room first</option><option value="name">Name</option></select></div>
-  <div class="scroll"><table class="pf"><thead id="ph"></thead><tbody id="pb"></tbody></table></div>
-  <p class="key"><span><i class="k-a"></i>Anchor</span><span><i class="k-r"></i>Likely range</span><span><i class="k-o"></i>Agency average</span><span><i class="k-i"></i>Your own rating</span></p>
-</section>
-
-<!-- guided entry -->
-<section data-view="new">
-  <div class="head"><h1 id="wtitle">Rate a company</h1><button class="link" data-act="leave">Finish later</button></div>
-  <ol class="steps" id="steps"></ol>
-  <div class="wizard"><div id="wbody"></div><aside class="live" id="live" aria-live="polite"></aside></div>
-  <div class="wnav"><button data-act="back" id="wback">Back</button><button class="main" data-act="next" id="wnext">Continue</button></div>
-</section>
-
-<!-- one borrower -->
-<div id="bhead" class="bhead">
-  <div class="head"><div><h1 id="bname"></h1><p id="bmeta"></p></div><div class="tools"><button data-act="figures">Edit figures</button><details class="menu"><summary>More</summary><div><button data-act="addp">Add a period</button><button data-act="copy">Copy summary</button><button data-act="rmb">Remove borrower</button></div></details></div></div>
-  <nav class="tabs" aria-label="Borrower"><a href="#overview">Overview</a><a href="#drivers">What drives it</a><a href="#agency">S&amp;P method</a><a href="#similar">Similar companies</a><a href="#stress">Stress test</a><a href="#figures">Figures</a></nav>
-</div>
-
-<section data-view="overview">
-  <div id="incomplete" class="empty"></div>
-  <div id="ov">
-  <div class="hero"><div class="big"><b id="rating"></b><p id="under"></p></div>
-    <div><p class="says" id="says"></p><div class="ladder" id="ladder"></div></div></div>
-  <ul class="flags" id="flags"></ul>
-  <div class="two"><div><h2>Anchor over time</h2><svg id="trend" role="img"></svg></div>
-    <div><h2>Key ratios</h2><div id="ratios"></div></div></div>
-  <h2>Against other ratings</h2><div id="gap"></div>
-  </div>
-</section>
-
-<section data-view="drivers">
-  <h2>What drives the anchor</h2><p class="lead" id="drivelead"></p>
-  <div class="scroll"><table><thead id="dh"></thead><tbody id="db"></tbody></table></div>
-</section>
-
-<section data-view="agency">
-  <h2>What would S&amp;P’s published method give?</h2>
-  <p class="lead">A cross-check that does not change the anchor. The financial side is calculated from your figures. The business side is a judgement, so pick the profile you think fits.</p>
-  <div class="pickers"><div><label for="biz">Business risk profile</label><select id="biz"></select></div><div><label for="vol">Volatility table</label><select id="vol"><option value="standard">Standard, most industries</option><option value="medial">Medial, stable industries</option><option value="low">Low, such as regulated utilities</option></select></div></div>
-  <div class="trio" id="spsum" aria-live="polite"></div><p class="lead" id="sptext"></p>
-  <div class="two"><div><h2>Result for each business profile</h2><div class="scroll"><table><thead><tr><th>Business risk</th><th>Financial risk</th><th class="num">S&amp;P-style<br>anchor</th></tr></thead><tbody id="sprows"></tbody></table></div></div><div><h2>Financial risk, calculated</h2><div id="spfin"></div></div></div>
-  <p class="hint">Our simplified reading of S&amp;P’s <a href="https://www.maalot.co.il/Publications/MT20240214173645.PDF">Corporate Methodology</a>, January 2024. It uses one year of figures, where S&amp;P weighs several years and forecasts, and leaves out S&amp;P’s further adjustments. Cash is deducted from debt except for weak and vulnerable businesses. Where the two ratios disagree by one category, the weaker one counts. Not an S&amp;P product or rating.</p>
-</section>
-
-<section data-view="similar">
-  <h2>Rated companies with similar figures</h2><p class="lead" id="peert"></p>
-  <div class="scroll"><table><thead><tr><th>Company</th><th class="num">S&amp;P</th><th class="num">Moody’s</th><th class="num">Fitch</th><th class="num">Anchor</th><th class="num">Revenue,<br>$bn</th><th class="num">EBITDA<br>margin</th><th class="num">Net debt /<br>EBITDA</th><th class="num">Interest<br>cover</th><th class="num">Free cash<br>flow / debt</th></tr></thead><tbody id="pt"></tbody></table></div>
-  <button class="link" id="all" aria-pressed="false">Show all rated companies</button>
-</section>
-
-<section data-view="stress">
-  <h2>What if things get worse?</h2><p class="lead">Move a slider or pick a scenario.</p>
-  <div class="seg" id="scen"><button data-s="0,0,0">Today</button><button data-s="20,0,0">Mild downturn</button><button data-s="40,0,25">Severe downturn</button><button data-s="0,50,0">Debt-funded deal</button><button data-s="0,0,50">Higher rates</button></div>
-  <div class="two"><div class="stress">
-    <div><label for="s1">EBITDA falls by <output id="o1">0%</output></label><input type="range" id="s1" min="0" max="60" step="5" value="0"></div>
-    <div><label for="s2">Debt rises by <output id="o2">0%</output></label><input type="range" id="s2" min="0" max="100" step="5" value="0"></div>
-    <div><label for="s3">Interest cost rises by <output id="o3">0%</output></label><input type="range" id="s3" min="0" max="100" step="5" value="0"></div>
-  </div><div><div class="sres" id="sres" aria-live="polite"></div></div></div>
-  <h2>How much room is there?</h2><div id="levers" class="narrow"></div>
-  <p class="hint">A fall in EBITDA lowers operating cash flow by the same amount. New debt pays the current average rate and is assumed to be spent. The model learned from differences between companies, so it probably understates how far a rating would fall after a sudden shock.</p>
-</section>
-
-<section data-view="figures">
-  <div class="cols">
-  <fieldset><legend>Company</legend>
-    <div class="f"><label for="name">Name</label><input id="name" autocomplete="off"></div>
-    <div class="f"><label for="cur">Currency</label><select id="cur"></select></div>
-    <div class="f" id="fxrow"><label for="fx">US dollars per 1 unit</label><input id="fx" inputmode="decimal"></div>
-    <p class="hint" id="fxhint">Only affects size. Check the rate against a current source.</p></fieldset>
-  <fieldset><legend>Revenue by industry, %</legend><div id="indsplit"></div></fieldset>
-  <fieldset><legend>Revenue by region, %</legend><div id="geosplit"></div><p class="hint">Used to pick similar companies. It does not move the anchor.</p></fieldset>
-  <fieldset><legend>Ratings to compare, optional</legend><div class="four">
-    <div><label for="own">Your own</label><select id="own"></select></div><div><label for="sp">S&amp;P</label><select id="sp"></select></div><div><label for="mdy">Moody’s</label><select id="mdy"></select></div><div><label for="fitch">Fitch</label><select id="fitch"></select></div></div></fieldset>
-  </div>
-  <div class="head"><div><h2>Yearly figures</h2><p class="lead" id="units"></p></div><div class="tools"><button data-act="addp">Add a period</button><button data-act="rmp" id="rmp">Remove latest period</button></div></div>
-  <div class="scroll"><table class="grid"><thead id="gh"></thead><tbody id="gb"></tbody></table></div>
-</section>
-
-<!-- guide -->
-<section data-view="guide">
-  <h1>How it works</h1>
-  <div class="gnav"><a href="#guide" data-to="g-read">Reading the result</a><a href="#guide" data-to="g-acc">How accurate it is</a><a href="#guide" data-to="g-weak">Where it is weak</a><a href="#guide" data-to="g-how">The method</a><a href="#guide" data-to="g-terms">Terms</a></div>
-  <h2 id="g-read">Reading the result</h2>
-  <div class="text"><p>The <b>anchor</b> is the rating that companies with similar figures tend to get from S&amp;P, Moody’s and Fitch. AAA is the strongest and CC the weakest. BBB- and above is called investment grade.</p>
-  <p>The <b>likely range</b> matters as much as the anchor. It held the actual rating for about four in five companies in the test. Use the anchor as a starting point, then adjust for what the figures cannot show.</p></div>
-  <h2 id="g-acc">How accurate it is</h2>
-  <div class="two"><div><svg id="sc" viewBox="0 0 560 430" role="img" aria-label="Anchor against average agency rating for current companies. The same figures are in the table of rated companies."></svg></div>
-  <div><p id="acc"></p><div class="scroll"><table><thead><tr><th>Anchor</th><th class="num">Yearly<br>accounts</th><th class="num">Average miss,<br>notches</th><th class="num">Within two<br>notches</th></tr></thead><tbody id="bandt"></tbody></table></div><p class="hint" id="bandn"></p></div></div>
-  <div class="text">
-  <h2 id="g-weak">Where it is weak</h2>
-  <ul>
-  <li>It pulls towards the middle. Very strong companies come out too low and companies in distress too high. If the anchor is B or lower, the true standing may well be weaker.</li>
-  <li>It sees figures only. Sponsor ownership, covenants, security, near-term maturities, forecasts and group support are not in it.</li>
-  <li>Agency ratings used for training end in 2016. Sizes are adjusted for US inflation since then.</li>
-  <li>The training companies file accounts in the United States and most have revenue above $500 million. Smaller or non-US borrowers are an extrapolation.</li>
-  <li>It estimates the credit standing of the company, not the recovery on a particular loan. Banks, insurers and real estate need other methods.</li>
-  </ul>
-  <h2 id="g-how">The method</h2>
-  <p>The anchor does not come from a scorecard. The model learned how reported figures relate to agency ratings from <span id="ntrain"></span>. It blends gradient-boosted decision trees (60%) with a constrained linear model (40%) that keeps responding when debt or earnings move outside the usual range. In the linear part every financial ratio must keep a minimum effect, so that no ratio is ignored.</p>
-  <p>We imposed two rules. Stronger margins, cover, cash flow or equity can never lower the anchor, and higher leverage can never raise it. And if interest cover is below 1.5x the anchor is held at B or lower, the median rating of companies in that position.</p>
-  <p>The effect of each driver is its Shapley value: the average change in the anchor, in notches, when that driver moves from the median rated company to this borrower. The effects add up exactly to the anchor, before the interest cover rule. Dividends were left out on purpose: they predict ratings well, but a borrower should not look safer because it pays more out.</p>
-  <h2 id="g-terms">Terms</h2><dl id="terms"></dl>
-  <h2>Sources</h2>
-  <ul>
-  <li>Training ratings: S&amp;P ratings from <a href="https://data.mendeley.com/datasets/9fp8w335xf">Data for: Utilizing Historical Data for Corporate Credit Rating Assessment</a> by Mingfu Wang and Hyejin Ku, used under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> and matched by us to SEC accounts, and a public research data set of S&amp;P, Moody’s and Fitch ratings, both up to 2016. Training figures: company filings through the <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces">SEC’s XBRL data service</a>.</li>
-  <li>Current companies: SEC filings and <a href="https://stockanalysis.com/">Stock Analysis</a>. Ratings come from public announcements and the Illinois State Treasurer’s approved issuer list of January 2026, matched to the accounts where possible. Some have changed since.</li>
-  </ul></div>
-</section>
+<section aria-labelledby="h3a"><h2 id="h3a">How it works</h2>
+<p>The model learned how reported figures relate to agency ratings from several thousand sets of yearly accounts. It looks at size, industry, growth, profitability, leverage, interest cover, cash flow and the balance sheet. Stronger margins, cover or cash flow can never lower the estimate, and higher leverage can never raise it.</p>
+<p>It sees figures only. Business position, ownership, covenants, maturities, forecasts and group support are not in it, so a gap to the agencies is a question to look into, not an error on their side. It pulls towards the middle: very strong companies come out too low and companies in distress too high.</p>
+<p class="note">Training ratings: S&amp;P ratings from <a href="https://data.mendeley.com/datasets/9fp8w335xf">Data for: Utilizing Historical Data for Corporate Credit Rating Assessment</a> by Mingfu Wang and Hyejin Ku, used under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> and matched to SEC accounts, and a public research data set of S&amp;P, Moody’s and Fitch ratings, both up to 2016. Current figures: SEC filings and <a href="https://stockanalysis.com/">Stock Analysis</a>. Current ratings: public announcements and the Illinois State Treasurer’s approved issuer list of January 2026, matched to the accounts where possible. Some have changed since.</p>
+<p class="note">Indicative estimates for information only. These are not credit ratings or investment advice. Not affiliated with or endorsed by S&amp;P Global Ratings, Moody’s or Fitch Ratings.</p></section>
 </main>
-<footer>Indicative estimates for information only. These are not credit ratings or investment advice. Not affiliated with or endorsed by S&amp;P Global Ratings, Moody’s or Fitch Ratings.</footer>
-</div>
-
-<dialog id="finder" aria-label="Find anything"><input id="fq" type="search" placeholder="Type a company, a page or a term" aria-label="Find" autocomplete="off"><ul id="fl"></ul></dialog>
-<input type="file" id="file" accept=".csv,text/csv" hidden aria-label="CSV file">
-<div id="tip" role="tooltip"></div>
-<script src="model.js"></script><script src="data.js"></script><script src="engine.js"></script><script src="app.js"></script>
-</body></html>
+<script src="ratings.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

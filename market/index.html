@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>European IT services – market size and growth</title>
+<meta name="description" content="How big is the European IT services market, and how fast will it grow? Results of a model built only from public data, with its uncertainty shown.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap"><a href="../">Huan Zhang</a></div></header>
+<main class="wrap">
+<h1>European IT services: how big, and how fast?</h1>
+<p class="lead" id="lead"></p>
+
+<section aria-labelledby="h1a"><div class="row"><h2 id="h1a">Market size to 2030</h2>
+<div class="seg" role="group" aria-label="Growth case"><button data-s="low">Low</button><button data-s="base">Base</button><button data-s="high">High</button></div></div>
+<p id="says" aria-live="polite"></p>
+<svg id="chart" role="img"></svg>
+<p class="note">EUR billion, current prices. EU27, United Kingdom, Switzerland and Norway. The three cases differ in growth only. They all start from the same 2024 size.</p></section>
+
+<section aria-labelledby="h2a"><h2 id="h2a">How sure is the starting size?</h2>
+<p>The 2024 size is estimated twice: once from what customers buy, once from what suppliers sell. The model uses the average.</p>
+<div id="size"></div>
+<p class="note">The bars run from all judgements at their low end to all at their high end, so they are outer bounds. The mark is the base value.</p></section>
+
+<section aria-labelledby="h3a"><h2 id="h3a">What speaks against it</h2><ul id="checks"></ul></section>
+
+<section aria-labelledby="h4a"><h2 id="h4a">One company against its market</h2>
+<p>Choose a supplier, then tick the countries and industries it serves. Uses the growth case chosen above.</p>
+<div class="pick"><label for="co">Supplier</label><select id="co"></select></div>
+<div class="two"><fieldset><legend>Countries <button class="link" data-all="c">all</button> <button class="link" data-none="c">none</button></legend><div id="c" class="ticks"></div></fieldset>
+<fieldset><legend>Industries <button class="link" data-all="i">all</button> <button class="link" data-none="i">none</button></legend><div id="i" class="ticks"></div></fieldset></div>
+<div class="out" id="out" aria-live="polite"></div>
+<p class="note" id="conote"></p></section>
+
+<section aria-labelledby="h5a"><h2 id="h5a">How it works</h2>
+<p><b>Counted:</b> IT consulting, systems integration, custom software work, and managed application and infrastructure services, bought by companies and public bodies. <b>Not counted:</b> packaged software, public cloud, hardware, telecoms, process outsourcing, and work one IT firm subcontracts to another.</p>
+<p><b>Size:</b> official purchase tables and company statistics from Eurostat and the UK Office for National Statistics, cut down to this scope. Some of the cuts are judgements, because no public source gives them.</p>
+<p><b>Growth:</b> price change times volume growth. Volume follows an underlying trend plus EU economic growth, fitted on 2011 to 2024. The base case then slows that trend and allows for the effect of AI, both judgements.</p>
+<p class="note">Sources: Eurostat (© European Union), Office for National Statistics (Open Government Licence v3.0), European Commission forecasts, company results. Comparison: <a href="https://www.gartner.com/en/newsroom/press-releases/2026-11-24-gartner-forecasts-information-technology-spending-in-europe-to-grow-9-9-percent-in-2027">Gartner Press Release, “Gartner Forecasts IT Spending in Europe to Grow 9.9% in 2027”, 24 November 2026</a>. None of these organisations is responsible for the calculations. A personal analytical project, not investment advice.</p></section>
+</main>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
