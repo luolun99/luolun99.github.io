@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ranking B-rated companies more finely – Huan Zhang</title>
+<meta name="description" content="A single B covers very different risks. A test on public accounts and default records.">
+<style>
+:root{--navy:#14263f;--blue:#1f3a5f;--accent:#c9a45c;--ink:#1b1f27;--mute:#5d6673;--line:#dde2e9;--paper:#f6f7f9}
+*{box-sizing:border-box}body{margin:0;font:17px/1.65 "Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:#fff}
+.wrap{max-width:900px;margin:0 auto;padding:0 24px}header{background:var(--navy);color:#fff;padding:28px 0 56px}header a{color:#fff;font-size:.9rem}
+h1{font-size:clamp(2rem,5.4vw,3.1rem);line-height:1.12;margin:44px 0 16px;letter-spacing:-.01em}header p{font-size:1.14rem;max-width:660px;margin:0;opacity:.92}
+h2{font-size:1.6rem;line-height:1.2;color:var(--navy);margin:56px 0 10px}p,li{max-width:700px}small{display:block;color:var(--mute);font-size:.82rem;font-weight:400}
+.chart{display:flex;gap:14px;align-items:flex-end;border-bottom:1px solid var(--line);margin:30px 0 0;padding-bottom:34px;position:relative;max-width:620px}
+.bar{flex:1;text-align:center;position:relative}.bar i{display:block;background:var(--blue);border-radius:4px 4px 0 0;max-width:72px;margin:6px auto -34px}.bar{padding-bottom:34px;margin-bottom:-34px}.bar:hover i,.bar:focus i{background:var(--navy)}.v{font-weight:600}.x{position:absolute;left:0;right:0;bottom:-32px;color:var(--mute)}
+.ends{display:flex;justify-content:space-between;max-width:620px;color:var(--mute);font-size:.88rem;margin-top:34px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;margin:20px 0;width:100%;max-width:720px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}th:first-child{text-align:left}thead th{font-size:.86rem;color:var(--mute);font-weight:600}
+footer{border-top:1px solid var(--line);margin-top:64px;padding:22px 0 40px;color:var(--mute);font-size:.88rem}
+@media(max-width:600px){th,td{padding:10px 4px;font-size:.9rem}thead th{font-size:.78rem}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="../">Huan Zhang</a>
+<h1>A single B covers very different risks</h1>
+<p>Thousands of companies, many of them owned by private equity, are rated B or B-. I built a second score that ranks them by their accounts and tested it on who later defaulted.</p></div></header>
+<main class="wrap">
+<h2>The weakest grade defaulted far more often than the strongest</h2>
+<p>Share of yearly accounts followed by a default within three years. All the companies were estimated at B+ or lower at the time.</p>
+<div class="chart" role="img" aria-label="Defaults within three years by grade: grade 1 3.2%, grade 2 4.2%, grade 3 7.1%, grade 4 9.1%, grade 5 18.7%"><div class="bar" tabindex="0" title="Grade 1: 3.2% defaulted within three years, 0.3% within one. 863 accounts"><span class="v">3.2%</span><i style="height:35px"></i><span class="x">1</span></div><div class="bar" tabindex="0" title="Grade 2: 4.2% defaulted within three years, 0.4% within one. 824 accounts"><span class="v">4.2%</span><i style="height:45px"></i><span class="x">2</span></div><div class="bar" tabindex="0" title="Grade 3: 7.1% defaulted within three years, 1.2% within one. 804 accounts"><span class="v">7.1%</span><i style="height:76px"></i><span class="x">3</span></div><div class="bar" tabindex="0" title="Grade 4: 9.1% defaulted within three years, 2.9% within one. 875 accounts"><span class="v">9.1%</span><i style="height:98px"></i><span class="x">4</span></div><div class="bar" tabindex="0" title="Grade 5: 18.7% defaulted within three years, 8.0% within one. 929 accounts"><span class="v">18.7%</span><i style="height:200px"></i><span class="x">5</span></div></div>
+<div class="ends"><span>Grade 1, strongest</span><span>Grade 5, weakest</span></div>
+<h2>The difference shows within the same rating</h2>
+<p>Three-year defaults by estimated rating and grade. The small figure is the number of yearly accounts. A dash means fewer than 50.</p>
+<div class="scroll"><table><thead><tr><th>Estimate</th><th>Grade 1</th><th>Grade 2</th><th>Grade 3</th><th>Grade 4</th><th>Grade 5</th></tr></thead><tbody><tr><th scope="row">B+</th><td>2.5%<small>397</small></td><td>3.6%<small>276</small></td><td>3.1%<small>196</small></td><td>7.2%<small>83</small></td><td>–<small>16</small></td></tr><tr><th scope="row">B</th><td>2.4%<small>296</small></td><td>2.6%<small>268</small></td><td>6.3%<small>284</small></td><td>9.2%<small>336</small></td><td>10.0%<small>180</small></td></tr><tr><th scope="row">B-</th><td>5.8%<small>120</small></td><td>5.0%<small>121</small></td><td>11.5%<small>131</small></td><td>9.6%<small>166</small></td><td>16.7%<small>162</small></td></tr></tbody></table></div>
+<h2>It separates better than the rating estimate</h2>
+<p>How often each score puts a company that defaulted below one that did not. 0.50 is a coin toss and 1.00 is perfect.</p>
+<div class="scroll"><table><thead><tr><th>Companies</th><th>Rating estimate alone</th><th>Finer score</th></tr></thead><tbody><tr><th scope="row">All estimated at B+ or lower<small>374 defaults</small></th><td>0.66</td><td><b>0.70</b></td></tr><tr><th scope="row">Estimated at B or B-<small>152 defaults</small></th><td>0.59</td><td><b>0.66</b></td></tr><tr><th scope="row">First two years of public accounts<small>39 defaults</small></th><td>0.58</td><td><b>0.65</b></td></tr></tbody></table></div>
+<h2>How it works</h2>
+<p>The score uses six measures from the annual accounts: free cash flow to debt, cash, equity, debt to EBITDA, return on assets and revenue growth. Each test year used only defaults already known by then. I settled on the measures after seeing some of those results, so expect it to do slightly less well on new companies.</p>
+<h2>What it cannot tell you</h2>
+<ul>
+<li>It learned from US companies that file public accounts. Most sponsor-owned companies do not, and the records do not say who owns a company. So this does not measure the effect of private equity ownership.</li>
+<li>The ratings are estimates from my own model, not agency ratings.</li>
+<li>The default records are mostly bankruptcies. Many distressed exchanges are missing, so true default rates are higher.</li>
+<li>The grades are not five clean steps. Within B and B-, grades 1 and 2 look alike, and so do 3 and 4.</li>
+<li>It did worse than the rating estimate for accounts filed in 2021 and 2022, when the pandemic had distorted the figures.</li>
+<li>Most companies in the weakest grade did not default. The score orders risk. It does not predict single cases.</li>
+</ul>
+<h2>Data</h2>
+<p>4,295 yearly accounts filed from 2016 to mid-2023, with 374 followed by a default within three years. Accounts: SEC. Defaults: bankruptcy reports to the SEC, the Florida-UCLA-LoPucki Bankruptcy Research Database, and default actions published by Fitch and Moody’s under SEC rules.</p>
+</main>
+<footer><div class="wrap">Personal analysis. Not a credit rating and not investment advice. Not affiliated with any rating agency.</div></footer>
+</body>
+</html>
